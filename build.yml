@@ -1,0 +1,61 @@
+name: Build Brineland
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: build
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Upload a file named update.zip to the repo root and this step unpacks it over the code.
+      - name: Apply update.zip (if present)
+        run: |
+          if [ -f update.zip ]; then
+            unzip -o update.zip -x "__MACOSX/*"
+            rm -f update.zip
+            if [ -f DELETE.txt ]; then
+              while read -r f; do [ -n "$f" ] && rm -rf "$f"; done < DELETE.txt
+              rm -f DELETE.txt
+            fi
+            git config user.name "github-actions"
+            git config user.email "github-actions@users.noreply.github.com"
+            git add -A
+            git commit -m "Apply update.zip" || true
+            git push
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Build plugin
+        run: mvn -B package
+
+      - name: Build resource pack
+        run: |
+          python3 tools/make_pack.py
+          cd resourcepack && zip -r ../Brineland-Pack.zip . -x ".*" && cd ..
+          sha1sum Brineland-Pack.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Brineland
+          path: |
+            target/Brineland.jar
+            Brineland-Pack.zip
+
+      - name: Publish release (plugin jar + resource pack)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest target/Brineland.jar Brineland-Pack.zip \
+            --title "Latest build" \
+            --notes "Brineland.jar is the plugin. Brineland-Pack.zip is the resource pack (the plugin sends it to players automatically)."
