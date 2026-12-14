@@ -1,0 +1,28 @@
+# Brineland Rivals - main config
+server-name: "&6&lBrineland Rivals"
+server-info:
+  - "&7Shoot, win rounds, earn coins and buy gun skins!"
+  - "&7Use &e/queue &7to find a match and &e/shop &7for the Armory."
+rules:
+  - "&6&lRules"
+  - "&71. No cheating, hacking or exploiting bugs."
+  - "&72. Be respectful. No spam, insults or hate."
+  - "&73. No teaming with the enemy, no stat boosting."
+  - "&74. Listen to the staff."
+
+arena:
+  world: rivals            # the void world that holds the lobby and the 8 maps
+  rounds-to-win: 3         # first team to win this many rounds wins the match
+  round-seconds: 120
+  countdown-seconds: 5
+  coins-kill: 10
+  coins-round-win: 15
+  coins-win: 60
+  coins-loss: 20
+
+resource-pack:
+  enabled: true
+  # The GitHub build publishes the pack here (a public repo is required for this link to work):
+  url: "https://github.com/DCBHEROBRINE/Silent-aim-/releases/download/latest/Brineland-Pack.zip"
+  force: false             # true = players who decline are kicked
+  prompt: "Brineland Rivals resource pack (gun models and skins)"
