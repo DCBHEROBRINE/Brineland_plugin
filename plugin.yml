@@ -1,0 +1,562 @@
+name: Brineland
+version: '3.0'
+main: me.brineland.Brineland
+api-version: '26.4'
+description: 'Brineland Rivals: shooting game with guns, skins, shop, matchmaking and essentials'
+commands:
+  sethome:
+    usage: /sethome [name]
+    permission: brineland.sethome
+  home:
+    usage: /home [name]
+    permission: brineland.home
+  delhome:
+    usage: /delhome [player:]<name>
+    permission: brineland.delhome
+  setwarp:
+    usage: /setwarp <name>
+    permission: brineland.setwarp
+  warp:
+    usage: /warp <name>
+    permission: brineland.warp
+  delwarp:
+    usage: /delwarp <name>
+    permission: brineland.delwarp
+  tpa:
+    usage: /tpa <player>
+    permission: brineland.tpa
+  tpaccept:
+    usage: /tpaccept
+    permission: brineland.tpaccept
+  tp:
+    usage: /tp <player>
+    permission: brineland.tp
+  tphere:
+    usage: /tphere <player>
+    permission: brineland.tphere
+  tpo:
+    usage: /tpo <player>
+    permission: brineland.tpo
+  back:
+    usage: /back [player]
+    permission: brineland.back
+  setspawn:
+    usage: /setspawn
+    permission: brineland.setspawn
+  spawn:
+    usage: /spawn
+    permission: brineland.spawn
+  kit:
+    usage: /kit <name>
+    permission: brineland.kit
+  createkit:
+    usage: /createkit <name> <delay-seconds>
+    permission: brineland.createkit
+  delkit:
+    usage: /delkit <name>
+    permission: brineland.delkit
+  kick:
+    usage: /kick <player> [reason]
+    permission: brineland.kick
+  mute:
+    usage: /mute <player> [duration] [reason]
+    permission: brineland.mute
+  tempban:
+    usage: /tempban <player> <duration> [reason]
+    permission: brineland.tempban
+  setjail:
+    usage: /setjail <name>
+    permission: brineland.setjail
+  jail:
+    usage: /jail <player> <jailname> [time]
+    permission: brineland.jail
+  deljail:
+    usage: /deljail <name>
+    permission: brineland.deljail
+  invsee:
+    usage: /invsee <player>
+    permission: brineland.invsee
+  broadcast:
+    usage: /broadcast <message>
+    permission: brineland.broadcast
+  gc:
+    usage: /gc
+    permission: brineland.gc
+  fly:
+    usage: /fly [player]
+    permission: brineland.fly
+  god:
+    usage: /god [player]
+    permission: brineland.god
+  heal:
+    usage: /heal [player]
+    permission: brineland.heal
+  feed:
+    usage: /feed [player]
+    permission: brineland.feed
+  repair:
+    usage: /repair [hand|all]
+    permission: brineland.repair
+  gamemode:
+    usage: /gamemode <mode> [player]
+    aliases:
+    - gm
+    permission: brineland.gamemode
+  time:
+    usage: /time <day|night>
+    permission: brineland.time
+  weather:
+    usage: /weather <sun|storm|rain> [seconds]
+    permission: brineland.weather
+  afk:
+    usage: /afk [message]
+    permission: brineland.afk
+  msg:
+    usage: /msg <player> <message>
+    aliases:
+    - message
+    permission: brineland.msg
+  spawner:
+    usage: /spawner [mob] [delay-seconds]
+    permission: brineland.spawner
+  bigtree:
+    usage: /bigtree [tree|redwood|jungle|darkoak]
+    permission: brineland.bigtree
+  status:
+    usage: /status [player]
+    permission: brineland.status
+  skin:
+    usage: /skin <name> | set | url | clear | update | undo | random | search | history | favourite | edit | help
+    permission: brineland.skin
+  npc:
+    usage: /npc <create|remove|select|list|rename|tphere|tp|move|type|lookclose|glow|hand|wander|follow|path|pathto|pathopt|pausepathfinding|passive|aggressive|pickupitems|command|text|trait>
+    permission: brineland.npc
+  template:
+    usage: /template <create|apply|delete|list> <name>
+    permission: brineland.template
+  citizens:
+    usage: /citizens <save|reload|clean>
+    permission: brineland.citizens
+  shopkeeper:
+    usage: /shopkeeper [npc|mob_type|list|remove|...]
+    permission: brineland.shopkeeper
+  settings:
+    usage: /settings
+    aliases:
+    - serversettings
+    permission: brineland.settings
+  cam:
+    usage: /cam <player|exit>
+    permission: brineland.cam
+  rtp:
+    usage: /rtp
+    permission: brineland.rtp
+  sit:
+    usage: /sit
+    permission: brineland.sit
+  hat:
+    usage: /hat
+    permission: brineland.hat
+  launch:
+    usage: /launch [player]
+    permission: brineland.launch
+  lightning:
+    usage: /lightning [player]
+    permission: brineland.lightning
+  slap:
+    usage: /slap <player>
+    permission: brineland.slap
+  freeze:
+    usage: /freeze <player>
+    permission: brineland.freeze
+  vanish:
+    usage: /vanish
+    aliases:
+    - v
+    permission: brineland.vanish
+  clearchat:
+    usage: /clearchat
+    aliases:
+    - cc
+    permission: brineland.clearchat
+  lockchat:
+    usage: /lockchat
+    permission: brineland.lockchat
+  ping:
+    usage: /ping [player]
+    permission: brineland.ping
+  chunkloader:
+    usage: /chunkloader <here|spawn|list|remove|clear> [radius]
+    aliases:
+    - chunkload
+    permission: brineland.chunkloader
+  viewdistance:
+    usage: /viewdistance <2-32|reset>
+    aliases:
+    - vd
+    permission: brineland.viewdistance
+  brineland:
+    usage: /brineland [help|doctor]
+    aliases:
+    - bl
+    permission: brineland.brineland
+  pov:
+    usage: /pov [side|left|back|front|off] [distance]
+    permission: brineland.pov
+  accessories:
+    usage: /accessories [parrot <color>|particles <name>|off]
+    aliases:
+    - acc
+    permission: brineland.accessories
+  login:
+    usage: /login <password>
+    aliases:
+    - l
+    permission: brineland.login
+  register:
+    usage: /register <password> <password>
+    aliases:
+    - reg
+    permission: brineland.register
+  changepassword:
+    usage: /changepassword <old> <new>
+    aliases:
+    - changepass
+    permission: brineland.changepassword
+  logout:
+    usage: /logout
+    permission: brineland.logout
+  unregister:
+    usage: /unregister <player>
+    permission: brineland.unregister
+  shop:
+    usage: /shop [weapons|skins|repair]
+    aliases:
+    - armory
+    permission: brineland.shop
+  loadout:
+    usage: /loadout
+    permission: brineland.loadout
+  skins:
+    usage: /skins
+    permission: brineland.skins
+  coins:
+    usage: /coins [give|take|set <player> <amount>]
+    permission: brineland.coins
+  gun:
+    usage: /gun <list|give|kit> ...
+    aliases:
+    - guns
+    permission: brineland.gun
+  queue:
+    usage: /queue [1v1|2v2|3v3|leave]
+    aliases:
+    - q
+    permission: brineland.queue
+  leavequeue:
+    usage: /leavequeue
+    permission: brineland.leavequeue
+  lobby:
+    usage: /lobby
+    aliases:
+    - hub
+    permission: brineland.lobby
+  stats:
+    usage: /stats [player]
+    permission: brineland.stats
+  top:
+    usage: /top
+    aliases:
+    - leaderboard
+    permission: brineland.top
+  arena:
+    usage: /arena <build|list|tp|lobby|end> [map 1-8]
+    permission: brineland.arena
+  homes:
+    usage: /homes
+    permission: brineland.homes
+  tpdeny:
+    usage: /tpdeny
+    permission: brineland.tpdeny
+  warps:
+    usage: /warps
+    permission: brineland.warps
+  reply:
+    usage: /reply <message>
+    aliases:
+    - r
+    permission: brineland.reply
+  rules:
+    usage: /rules
+    permission: brineland.rules
+  server:
+    usage: /server
+    aliases:
+    - info
+    permission: brineland.server
+permissions:
+  brineland.sethome:
+    default: true
+  brineland.home:
+    default: true
+  brineland.delhome:
+    default: true
+  brineland.setwarp:
+    default: op
+  brineland.warp:
+    default: true
+  brineland.delwarp:
+    default: op
+  brineland.tpa:
+    default: true
+  brineland.tpaccept:
+    default: true
+  brineland.tp:
+    default: op
+  brineland.tphere:
+    default: op
+  brineland.tpo:
+    default: op
+  brineland.back:
+    default: true
+  brineland.setspawn:
+    default: op
+  brineland.spawn:
+    default: true
+  brineland.kit:
+    default: op
+  brineland.createkit:
+    default: op
+  brineland.delkit:
+    default: op
+  brineland.kick:
+    default: op
+  brineland.mute:
+    default: op
+  brineland.tempban:
+    default: op
+  brineland.setjail:
+    default: op
+  brineland.jail:
+    default: op
+  brineland.deljail:
+    default: op
+  brineland.invsee:
+    default: op
+  brineland.broadcast:
+    default: op
+  brineland.gc:
+    default: op
+  brineland.fly:
+    default: op
+  brineland.god:
+    default: op
+  brineland.heal:
+    default: op
+  brineland.feed:
+    default: op
+  brineland.repair:
+    default: op
+  brineland.gamemode:
+    default: op
+  brineland.time:
+    default: op
+  brineland.weather:
+    default: op
+  brineland.afk:
+    default: true
+  brineland.msg:
+    default: true
+  brineland.spawner:
+    default: op
+  brineland.bigtree:
+    default: op
+  brineland.status:
+    default: true
+  brineland.skin:
+    default: true
+  brineland.npc:
+    default: op
+  brineland.template:
+    default: op
+  brineland.citizens:
+    default: op
+  brineland.shopkeeper:
+    default: op
+  brineland.settings:
+    default: op
+  brineland.cam:
+    default: op
+  brineland.rtp:
+    default: op
+  brineland.sit:
+    default: op
+  brineland.hat:
+    default: op
+  brineland.launch:
+    default: op
+  brineland.lightning:
+    default: op
+  brineland.slap:
+    default: op
+  brineland.freeze:
+    default: op
+  brineland.vanish:
+    default: op
+  brineland.clearchat:
+    default: op
+  brineland.lockchat:
+    default: op
+  brineland.ping:
+    default: op
+  brineland.chunkloader:
+    default: op
+  brineland.viewdistance:
+    default: op
+  brineland.brineland:
+    default: op
+  brineland.pov:
+    default: op
+  brineland.accessories:
+    default: true
+  brineland.login:
+    default: true
+  brineland.register:
+    default: true
+  brineland.changepassword:
+    default: true
+  brineland.logout:
+    default: true
+  brineland.unregister:
+    default: op
+  brineland.shop:
+    default: true
+  brineland.loadout:
+    default: true
+  brineland.skins:
+    default: true
+  brineland.coins:
+    default: true
+  brineland.gun:
+    default: op
+  brineland.queue:
+    default: true
+  brineland.leavequeue:
+    default: true
+  brineland.lobby:
+    default: true
+  brineland.stats:
+    default: true
+  brineland.top:
+    default: true
+  brineland.arena:
+    default: op
+  brineland.homes:
+    default: true
+  brineland.tpdeny:
+    default: true
+  brineland.warps:
+    default: true
+  brineland.reply:
+    default: true
+  brineland.rules:
+    default: true
+  brineland.server:
+    default: true
+  brineland.admin:
+    default: op
+  brineland.alerts:
+    default: op
+  brineland.bypass:
+    default: false
+  brineland.auth.bypass:
+    default: false
+  brineland.*:
+    default: op
+    children:
+      brineland.sethome: true
+      brineland.home: true
+      brineland.delhome: true
+      brineland.setwarp: true
+      brineland.warp: true
+      brineland.delwarp: true
+      brineland.tpa: true
+      brineland.tpaccept: true
+      brineland.tp: true
+      brineland.tphere: true
+      brineland.tpo: true
+      brineland.back: true
+      brineland.setspawn: true
+      brineland.spawn: true
+      brineland.kit: true
+      brineland.createkit: true
+      brineland.delkit: true
+      brineland.kick: true
+      brineland.mute: true
+      brineland.tempban: true
+      brineland.setjail: true
+      brineland.jail: true
+      brineland.deljail: true
+      brineland.invsee: true
+      brineland.broadcast: true
+      brineland.gc: true
+      brineland.fly: true
+      brineland.god: true
+      brineland.heal: true
+      brineland.feed: true
+      brineland.repair: true
+      brineland.gamemode: true
+      brineland.time: true
+      brineland.weather: true
+      brineland.afk: true
+      brineland.msg: true
+      brineland.spawner: true
+      brineland.bigtree: true
+      brineland.status: true
+      brineland.skin: true
+      brineland.npc: true
+      brineland.template: true
+      brineland.citizens: true
+      brineland.shopkeeper: true
+      brineland.settings: true
+      brineland.cam: true
+      brineland.rtp: true
+      brineland.sit: true
+      brineland.hat: true
+      brineland.launch: true
+      brineland.lightning: true
+      brineland.slap: true
+      brineland.freeze: true
+      brineland.vanish: true
+      brineland.clearchat: true
+      brineland.lockchat: true
+      brineland.ping: true
+      brineland.chunkloader: true
+      brineland.viewdistance: true
+      brineland.brineland: true
+      brineland.pov: true
+      brineland.accessories: true
+      brineland.login: true
+      brineland.register: true
+      brineland.changepassword: true
+      brineland.logout: true
+      brineland.unregister: true
+      brineland.shop: true
+      brineland.loadout: true
+      brineland.skins: true
+      brineland.coins: true
+      brineland.gun: true
+      brineland.queue: true
+      brineland.leavequeue: true
+      brineland.lobby: true
+      brineland.stats: true
+      brineland.top: true
+      brineland.arena: true
+      brineland.homes: true
+      brineland.tpdeny: true
+      brineland.warps: true
+      brineland.reply: true
+      brineland.rules: true
+      brineland.server: true
+      brineland.admin: true
+      brineland.alerts: true
