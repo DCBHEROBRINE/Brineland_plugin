@@ -36,13 +36,27 @@ jobs:
           java-version: 25
 
       - name: Build plugin
-        run: mvn -B package
+        run: |
+          set -o pipefail
+          mvn -B package 2>&1 | tee build.log
+
+      - name: Show build errors
+        if: failure()
+        run: |
+          echo "### Build errors (send a screenshot of this to Claude)" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          grep -E "ERROR|error:" build.log 2>/dev/null | head -40 >> "$GITHUB_STEP_SUMMARY" || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build resource pack
         run: |
-          python3 tools/make_pack.py
-          cd resourcepack && zip -r ../Brineland-Pack.zip . -x ".*" && cd ..
-          sha1sum Brineland-Pack.zip
+          if [ -f tools/make_pack.py ]; then
+            python3 tools/make_pack.py
+            (cd resourcepack && zip -r ../Brineland-Pack.zip . -x ".*")
+            sha1sum Brineland-Pack.zip
+          else
+            echo "tools/make_pack.py is missing - skipping the resource pack"
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
@@ -55,7 +69,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          files="target/Brineland.jar"
+          if [ -f Brineland-Pack.zip ]; then files="$files Brineland-Pack.zip"; fi
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest target/Brineland.jar Brineland-Pack.zip \
+          gh release create latest $files \
             --title "Latest build" \
             --notes "Brineland.jar is the plugin. Brineland-Pack.zip is the resource pack (the plugin sends it to players automatically)."
