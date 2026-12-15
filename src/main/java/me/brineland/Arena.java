@@ -126,7 +126,7 @@ public class Arena implements Listener, CommandExecutor, TabCompleter {
         ItemStack it = new ItemStack(mat);
         ItemMeta m = it.getItemMeta();
         m.setDisplayName(name);
-        m.setItemModel(new NamespacedKey("brineland", model));
+        m.setItemModel(new NamespacedKey(pl, model));
         m.getPersistentDataContainer().set(LOBBY, PersistentDataType.STRING, action);
         it.setItemMeta(m);
         return it;

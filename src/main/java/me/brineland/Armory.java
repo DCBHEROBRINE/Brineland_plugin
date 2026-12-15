@@ -62,7 +62,7 @@ public class Armory implements Listener, CommandExecutor, TabCompleter {
     ItemStack model(String modelName, String name, List<String> lore) {
         ItemStack it = new ItemStack(Material.STICK);
         ItemMeta im = it.getItemMeta();
-        im.setItemModel(new NamespacedKey("brineland", modelName));
+        im.setItemModel(new NamespacedKey(pl, modelName));
         im.setDisplayName(name);
         im.setLore(lore);
         it.setItemMeta(im);

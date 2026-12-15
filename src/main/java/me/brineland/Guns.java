@@ -158,7 +158,7 @@ public class Guns implements Listener, CommandExecutor, TabCompleter {
         c.set(MAG, PersistentDataType.INTEGER, g.mag);
         c.set(RES, PersistentDataType.INTEGER, fullAmmo ? g.mag * (g.id.equals("minigun") ? 2 : 4) : 0);
         c.set(DUR, PersistentDataType.INTEGER, dur < 0 ? g.maxDur : Math.min(dur, g.maxDur));
-        m.setItemModel(new NamespacedKey("brineland", modelId(g.id, skin)));
+        m.setItemModel(new NamespacedKey(pl, modelId(g.id, skin)));
         style(m, g, skin, g.mag, fullAmmo ? g.mag * (g.id.equals("minigun") ? 2 : 4) : 0, dur < 0 ? g.maxDur : dur, false);
         it.setItemMeta(m);
         return it;
@@ -172,7 +172,7 @@ public class Guns implements Listener, CommandExecutor, TabCompleter {
         m.setLore(Arrays.asList(ChatColor.GRAY + "Melee weapon.", ChatColor.GRAY + "Skin: " + skinColor(skin) + skinDef(skin)[1]));
         m.setUnbreakable(true);
         m.getPersistentDataContainer().set(KNIFE, PersistentDataType.STRING, skin);
-        m.setItemModel(new NamespacedKey("brineland", "knife_" + skin));
+        m.setItemModel(new NamespacedKey(pl, "knife_" + skin));
         it.setItemMeta(m);
         return it;
     }
@@ -181,7 +181,7 @@ public class Guns implements Listener, CommandExecutor, TabCompleter {
     public ItemStack icon(String id, String skin) {
         ItemStack it = new ItemStack(Material.STICK);
         ItemMeta m = it.getItemMeta();
-        m.setItemModel(new NamespacedKey("brineland", modelId(id, skin)));
+        m.setItemModel(new NamespacedKey(pl, modelId(id, skin)));
         it.setItemMeta(m);
         return it;
     }
