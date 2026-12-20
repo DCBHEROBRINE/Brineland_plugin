@@ -49,6 +49,7 @@ public class Brineland extends JavaPlugin implements Listener, TabCompleter {
     YamlConfiguration d;
     private final long start = System.currentTimeMillis();
     Extras extras;
+    Cosmetics cosmetics;
     Auth auth;
     Data data;
     Guns guns;
@@ -56,9 +57,6 @@ public class Brineland extends JavaPlugin implements Listener, TabCompleter {
     ArenaWorld arenaWorld;
     Arena arena;
     final Map<UUID, UUID> lastMsg = new HashMap<>();
-    Pov pov;
-    private final Map<UUID, Location> back = new HashMap<>();
-    private final Map<UUID, UUID> tpa = new HashMap<>();
     private final Map<UUID, Long> mutes = new ConcurrentHashMap<>();
     private final Set<UUID> god = new HashSet<>();
     private final Set<UUID> afk = ConcurrentHashMap.newKeySet();
@@ -80,12 +78,11 @@ public class Brineland extends JavaPlugin implements Listener, TabCompleter {
             }
         }
         Bukkit.getPluginManager().registerEvents(this, this);
-        new Cosmetics(this); // skin changer + capes
+        cosmetics = new Cosmetics(this); // skin changer + capes
         Npcs npcs = new Npcs(this); // NPCs
         npcs.shops = new Shops(this, npcs); // shopkeepers
         Settings settings = new Settings(this); // /settings, /cam
         extras = new Extras(this, settings); // rtp, sit, lay, fun, chunk loader, sleep, home GUI
-        pov = new Pov(this, settings); // /pov second camera
         new AntiCheat(this, settings); // anti-cheat
         auth = new Auth(this, settings); // login system
         data = new Data(this); // coins, skins, stats
@@ -100,9 +97,7 @@ public class Brineland extends JavaPlugin implements Listener, TabCompleter {
 
     @Override
     public void onDisable() {
-        if (guns != null) for (Player pp : Bukkit.getOnlinePlayers()) guns.syncDurability(pp);
         if (data != null) data.save();
-        if (pov != null) pov.stopAll();
         save();
     }
 
@@ -343,65 +338,6 @@ public class Brineland extends JavaPlugin implements Listener, TabCompleter {
                 }
                 d.set("warps." + k(a[0]), null);
                 say(p, "Warp deleted.");
-                break;
-            }
-            case "tpa": {
-                if (a.length < 1) return false;
-                Player x = t(s, a, 0);
-                if (x == null) break;
-                if (x == p) {
-                    say(p, "You can't teleport to yourself.");
-                    break;
-                }
-                tpa.put(x.getUniqueId(), p.getUniqueId());
-                say(p, "Request sent to " + x.getName() + ".");
-                say(x, p.getName() + " wants to teleport to you. Type /tpaccept (expires in 60s).");
-                Bukkit.getScheduler().runTaskLater(this, () -> tpa.remove(x.getUniqueId(), p.getUniqueId()), 1200);
-                break;
-            }
-            case "tpaccept": {
-                UUID r = tpa.remove(p.getUniqueId());
-                Player x = r == null ? null : Bukkit.getPlayer(r);
-                if (x == null) {
-                    say(p, "No pending request.");
-                    break;
-                }
-                x.teleport(p.getLocation());
-                say(p, "Request accepted.");
-                say(x, "Teleporting...");
-                break;
-            }
-            case "tp":
-            case "tpo": {
-                if (a.length < 1) return false;
-                Player x = t(s, a, 0);
-                if (x == null) break;
-                p.teleport(x.getLocation());
-                say(p, "Teleported to " + x.getName() + ".");
-                break;
-            }
-            case "tphere": {
-                if (a.length < 1) return false;
-                Player x = t(s, a, 0);
-                if (x == null) break;
-                x.teleport(p.getLocation());
-                say(p, "Pulled " + x.getName() + " to you.");
-                break;
-            }
-            case "back": {
-                if (a.length > 0 && !s.hasPermission("brineland.admin")) {
-                    say(s, "No permission.");
-                    break;
-                }
-                Player x = t(s, a, 0);
-                if (x == null) break;
-                Location b = back.get(x.getUniqueId());
-                if (b == null) {
-                    say(s, "No previous location.");
-                    break;
-                }
-                x.teleport(b);
-                say(x, "Returned to your previous location.");
                 break;
             }
             case "setspawn": {
@@ -708,17 +644,6 @@ public class Brineland extends JavaPlugin implements Listener, TabCompleter {
                 lastMsg.put(x.getUniqueId(), p.getUniqueId());
                 break;
             }
-            case "tpdeny": {
-                UUID r = tpa.remove(p.getUniqueId());
-                Player x = r == null ? null : Bukkit.getPlayer(r);
-                if (x == null) {
-                    say(p, "No pending request.");
-                    break;
-                }
-                say(p, "Teleport request denied.");
-                say(x, p.getName() + " denied your teleport request.");
-                break;
-            }
             case "homes": {
                 if (extras != null) extras.openHomes(p);
                 else say(p, "Your homes: " + keys("homes." + p.getUniqueId()));
@@ -833,18 +758,6 @@ public class Brineland extends JavaPlugin implements Listener, TabCompleter {
             e.setCancelled(true);
             say(p, "You can't use commands while jailed.");
         }
-    }
-
-    @EventHandler
-    public void onTeleport(PlayerTeleportEvent e) {
-        PlayerTeleportEvent.TeleportCause c = e.getCause();
-        if (c == PlayerTeleportEvent.TeleportCause.COMMAND || c == PlayerTeleportEvent.TeleportCause.PLUGIN)
-            back.put(e.getPlayer().getUniqueId(), e.getFrom());
-    }
-
-    @EventHandler
-    public void onDeath(PlayerDeathEvent e) {
-        back.put(e.getEntity().getUniqueId(), e.getEntity().getLocation());
     }
 
     @EventHandler

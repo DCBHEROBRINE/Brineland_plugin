@@ -25,7 +25,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.*;
 
-/** Home GUI, one-player-sleep animation, RTP, sit, fun + protection commands, chunk loader, view distance. */
+/** Home GUI, one-player-sleep animation, RTP, sit, fun + protection commands. */
 public class Extras implements CommandExecutor, TabCompleter, Listener {
 
     static class HG implements InventoryHolder {
@@ -37,10 +37,10 @@ public class Extras implements CommandExecutor, TabCompleter, Listener {
         }
     }
 
-    static final String[] CMDS = {"rtp", "sit", "hat", "launch", "lightning", "slap", "freeze", "vanish",
-            "clearchat", "lockchat", "ping", "chunkloader", "viewdistance", "brineland"};
+    static final String[] CMDS = {"rtp", "sit", "hat", "launch", "lightning", "slap", "freeze",
+            "clearchat", "lockchat", "ping", "brineland"};
     static final Set<String> CONSOLE_OK = Set.of("launch", "lightning", "slap", "freeze", "clearchat", "lockchat",
-            "ping", "chunkloader", "brineland");
+            "ping", "brineland");
 
     final Brineland pl;
     final Settings st;
@@ -49,7 +49,7 @@ public class Extras implements CommandExecutor, TabCompleter, Listener {
     final Random rnd = new Random();
     final Map<UUID, Long> rtpCd = new HashMap<>();
     final Map<UUID, ArmorStand> seats = new HashMap<>();
-    final Set<UUID> frozen = new HashSet<>(), vanished = new HashSet<>();
+    final Set<UUID> frozen = new HashSet<>();
     final Set<String> sleeping = new HashSet<>();
 
     public Extras(Brineland pl, Settings st) {
@@ -66,7 +66,6 @@ public class Extras implements CommandExecutor, TabCompleter, Listener {
             pc.setTabCompleter(this);
         }
         Bukkit.getScheduler().runTask(pl, () -> {
-            for (String s : cfg.getStringList("loaders")) loader(s, true);
         });
         Bukkit.getScheduler().runTaskTimer(pl, this::seatTick, 10, 10);
     }
@@ -223,24 +222,14 @@ public class Extras implements CommandExecutor, TabCompleter, Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
         stand(e.getPlayer());
-        vanished.remove(e.getPlayer().getUniqueId());
     }
 
-    // ------------------------------------------------------------ chat lock / vanish
+    // ------------------------------------------------------------ chat lock
     @EventHandler
     public void onChat(AsyncPlayerChatEvent e) {
         if (st.on("chatlock") && !e.getPlayer().hasPermission("brineland.admin")) {
             e.setCancelled(true);
             e.getPlayer().sendMessage(Brineland.P + "Chat is locked right now.");
-        }
-    }
-
-    @EventHandler
-    public void onJoin(PlayerJoinEvent e) {
-        if (e.getPlayer().hasPermission("brineland.admin")) return;
-        for (UUID u : vanished) {
-            Player v = Bukkit.getPlayer(u);
-            if (v != null) e.getPlayer().hidePlayer(pl, v);
         }
     }
 
@@ -268,26 +257,6 @@ public class Extras implements CommandExecutor, TabCompleter, Listener {
             p.teleportAsync(l);
             say(p, "Teleported to " + x + ", " + (y + 1) + ", " + z + ".");
         }));
-    }
-
-    // ------------------------------------------------------------ chunk loader
-    void loader(String s, boolean add) {
-        String[] x = s.split(";");
-        World w = Bukkit.getWorld(x[0]);
-        if (w == null) return;
-        int cx = Integer.parseInt(x[1]), cz = Integer.parseInt(x[2]), r = Integer.parseInt(x[3]);
-        for (int dx = -r; dx <= r; dx++)
-            for (int dz = -r; dz <= r; dz++) {
-                if (add) w.addPluginChunkTicket(cx + dx, cz + dz, pl);
-                else w.removePluginChunkTicket(cx + dx, cz + dz, pl);
-            }
-    }
-
-    void addLoader(List<String> l, World w, int cx, int cz, int r) {
-        String s = w.getName() + ";" + cx + ";" + cz + ";" + r;
-        if (l.contains(s)) return;
-        l.add(s);
-        loader(s, true);
     }
 
     // ------------------------------------------------------------ commands
@@ -395,17 +364,6 @@ public class Extras implements CommandExecutor, TabCompleter, Listener {
                 say(s, x.getName() + (on ? " frozen." : " unfrozen."));
                 break;
             }
-            case "vanish": {
-                boolean on = vanished.add(p.getUniqueId());
-                if (!on) vanished.remove(p.getUniqueId());
-                for (Player o : Bukkit.getOnlinePlayers()) {
-                    if (o.hasPermission("brineland.admin")) continue;
-                    if (on) o.hidePlayer(pl, p);
-                    else o.showPlayer(pl, p);
-                }
-                say(p, on ? "You are vanished." : "You are visible again.");
-                break;
-            }
             case "clearchat": {
                 for (Player o : Bukkit.getOnlinePlayers())
                     if (!o.hasPermission("brineland.admin")) for (int i = 0; i < 100; i++) o.sendMessage(" ");
@@ -421,74 +379,6 @@ public class Extras implements CommandExecutor, TabCompleter, Listener {
                 Player x = tg(s, a, 0);
                 if (x == null) break;
                 say(s, x.getName() + "'s ping: " + x.getPing() + " ms");
-                break;
-            }
-            case "viewdistance": {
-                if (a.length < 1) {
-                    say(p, "Usage: /viewdistance <2-32|reset>. Your client's render distance must be high too.");
-                    break;
-                }
-                if (a[0].equalsIgnoreCase("reset")) {
-                    p.setViewDistance(-1);
-                    say(p, "View distance reset to the server default.");
-                    break;
-                }
-                int v;
-                try {
-                    v = Integer.parseInt(a[0]);
-                } catch (Exception ex) {
-                    return false;
-                }
-                v = Math.max(2, Math.min(32, v));
-                p.setViewDistance(v);
-                say(p, "Your view distance is now " + v + " chunks.");
-                break;
-            }
-            case "chunkloader": {
-                if (a.length < 1) return false;
-                List<String> l = new ArrayList<>(cfg.getStringList("loaders"));
-                switch (a[0].toLowerCase()) {
-                    case "here": {
-                        if (p == null) {
-                            say(s, "Players only.");
-                            break;
-                        }
-                        int r = a.length > 1 ? Math.max(0, Math.min(8, parse(a[1], 2))) : 2;
-                        addLoader(l, p.getWorld(), p.getLocation().getBlockX() >> 4, p.getLocation().getBlockZ() >> 4, r);
-                        say(s, "Keeping a " + (2 * r + 1) + "x" + (2 * r + 1) + " chunk area loaded here.");
-                        break;
-                    }
-                    case "spawn": {
-                        int r = a.length > 1 ? Math.max(0, Math.min(8, parse(a[1], 3))) : 3;
-                        for (World w : Bukkit.getWorlds())
-                            addLoader(l, w, w.getSpawnLocation().getBlockX() >> 4, w.getSpawnLocation().getBlockZ() >> 4, r);
-                        say(s, "Spawn areas of all worlds (overworld, nether, end) stay loaded.");
-                        break;
-                    }
-                    case "list":
-                        if (l.isEmpty()) say(s, "No chunk loaders.");
-                        for (int i = 0; i < l.size(); i++) s.sendMessage(ChatColor.GRAY + "" + (i + 1) + ". " + l.get(i));
-                        return true;
-                    case "remove": {
-                        int i = a.length > 1 ? parse(a[1], 0) - 1 : -1;
-                        if (i < 0 || i >= l.size()) {
-                            say(s, "Use /chunkloader list, then /chunkloader remove <number>.");
-                            return true;
-                        }
-                        loader(l.remove(i), false);
-                        say(s, "Removed.");
-                        break;
-                    }
-                    case "clear":
-                        for (String x : l) loader(x, false);
-                        l.clear();
-                        say(s, "All chunk loaders removed.");
-                        break;
-                    default:
-                        return false;
-                }
-                cfg.set("loaders", l);
-                save();
                 break;
             }
             case "brineland": {
@@ -537,12 +427,6 @@ public class Extras implements CommandExecutor, TabCompleter, Listener {
             switch (n) {
                 case "launch": case "lightning": case "slap": case "freeze": case "ping":
                     o.addAll(Tab.players());
-                    break;
-                case "chunkloader":
-                    o.addAll(Tab.of("here", "spawn", "list", "remove", "clear"));
-                    break;
-                case "viewdistance":
-                    o.addAll(Tab.of("8", "12", "16", "24", "32", "reset"));
                     break;
                 case "brineland":
                     o.addAll(Tab.of("help", "doctor"));

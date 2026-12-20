@@ -174,11 +174,11 @@ public class AntiCheat implements Listener {
         }
         // ---- fly
         double dy = t.getY() - f.getY();
-        boolean onGround = false, speedFlagged = false;
+        boolean onGround = false;
         if (grounded(p) || special(p)) {
             d.air = 0;
             d.hover = 0;
-            onGround = true; // safe spot is saved AFTER the speed check below
+            onGround = true;
         } else {
             d.air++;
             boolean boosted = p.hasPotionEffect(PotionEffectType.JUMP_BOOST) || p.hasPotionEffect(PotionEffectType.LEVITATION)
@@ -192,24 +192,7 @@ public class AntiCheat implements Listener {
                 return;
             }
         }
-        // ---- speed
-        if (st.on("ac.speed")) {
-            double dx = t.getX() - f.getX(), dz = t.getZ() - f.getZ();
-            double h = Math.sqrt(dx * dx + dz * dz);
-            double max = 0.45;
-            PotionEffect sp = p.getPotionEffect(PotionEffectType.SPEED);
-            if (sp != null) max *= 1 + 0.2 * (sp.getAmplifier() + 1);
-            max *= Math.max(1.0, p.getWalkSpeed() / 0.2);
-            Material under = t.clone().subtract(0, 0.5, 0).getBlock().getType();
-            if (under == Material.ICE || under == Material.PACKED_ICE || under == Material.BLUE_ICE || under == Material.FROSTED_ICE)
-                max *= 1.8;
-            if (h > max) {
-                speedFlagged = true;
-                flag(p, "speed", 1 + (h - max) * 5, String.format("%.2f b/tick (max %.2f)", h, max));
-                setback(p, d);
-            }
-        }
-        if (onGround && !speedFlagged) d.safe = t.clone();
+        if (onGround) d.safe = t.clone();
     }
 
     @EventHandler(ignoreCancelled = true)

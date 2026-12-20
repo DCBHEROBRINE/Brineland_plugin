@@ -1,7 +1,7 @@
 # Brineland Rivals (Paper 26.4)
 
 A Rivals-style shooting game plugin: one void world with a lobby and 8 symmetric arena maps,
-1v1 / 2v2 / 3v3 matchmaking with rounds and ELO, 12 guns + knife with durability and 8 skins each,
+1v1 / 2v2 / 3v3 matchmaking with rounds and ELO, 20 guns + knife with 16 skins each,
 an Armory shop (NPCs + /shop), coins, a resource pack with custom gun models, login system, NPCs,
 anti-cheat and server essentials.
 
@@ -11,8 +11,8 @@ anti-cheat and server essentials.
 3. Players get the resource pack automatically (`config.yml` -> `resource-pack`).
 
 ## Play
-`/queue` (or step on a pad in the lobby), `/shop`, `/loadout`, `/skins`, `/stats`, `/top`, `/lobby`.
-Left-click shoots, right-click reloads. Guns lose durability when shot; repair them at the Armory.
+`/queue` (or step on a pad in the lobby: 1v1 to 4v4, left and right pads), `/practice` (play a bot), `/maps` (favourite map), `/shop`, `/accessories`, `/pay <player> <amount>`, `/stats`, `/top`, `/lobby`.
+Left-click shoots, right-click reloads.
 
 ## Admin
 `/arena build [map]`, `/arena list`, `/arena tp <n>`, `/arena end <n>`, `/coins give|take|set <player> <n>`,

@@ -114,8 +114,7 @@ public class Cosmetics implements Listener, CommandExecutor, TabCompleter {
     }
 
     boolean vanished(Player p) {
-        Extras x = ((Brineland) pl).extras;
-        return x != null && x.vanished.contains(p.getUniqueId());
+        return false;
     }
 
     /** vanished or spectating players must not leave visible trails behind. */
@@ -660,6 +659,30 @@ public class Cosmetics implements Listener, CommandExecutor, TabCompleter {
         }
     }
 
+    // ------------------------------------------------------------ API used by the Armory (accessory shop)
+    public void equipParrot(Player p, String variant) {
+        setParrot(p, variant, true);
+    }
+
+    public void equipTrail(Player p, String trail) {
+        cfg.set("trails." + p.getUniqueId(), trail.toUpperCase());
+        save();
+    }
+
+    public void clearAccessories(Player p) {
+        removeParrot(p);
+        cfg.set("trails." + p.getUniqueId(), null);
+        save();
+    }
+
+    public String equippedParrot(UUID u) {
+        return cfg.getString("parrots." + u);
+    }
+
+    public String equippedTrail(UUID u) {
+        return cfg.getString("trails." + u);
+    }
+
     // ------------------------------------------------------------ commands
     @Override
     public boolean onCommand(CommandSender s, Command c, String label, String[] a) {
@@ -671,8 +694,9 @@ public class Cosmetics implements Listener, CommandExecutor, TabCompleter {
             skinCmd(p, a);
             return true;
         }
+        Brineland main = (Brineland) pl;
         if (a.length == 0 || a[0].equalsIgnoreCase("gui")) {
-            openAccGui(p);
+            main.armory.accessories(p);
             return true;
         }
         String w = a[0].toLowerCase();
@@ -683,9 +707,11 @@ public class Cosmetics implements Listener, CommandExecutor, TabCompleter {
             say(p, "Parrot and particles removed.");
         } else if (w.equals("parrot")) {
             if (a.length < 2) say(p, "Parrots: " + String.join(", ", PARROTS).toLowerCase());
+            else if (!main.data.ownsAcc(p.getUniqueId(), "parrot:" + a[1].toUpperCase())) say(p, "Buy that parrot in the Accessory room first (/accessories).");
             else setParrot(p, a[1], true);
         } else if (w.equals("particles") || w.equals("trail")) {
             if (a.length < 2 || trail(a[1]) == null) say(p, "Particles: " + String.join(", ", TRAILS).toLowerCase());
+            else if (!main.data.ownsAcc(p.getUniqueId(), "trail:" + a[1].toUpperCase())) say(p, "Buy those particles in the Accessory room first (/accessories).");
             else {
                 cfg.set("trails." + p.getUniqueId(), a[1].toUpperCase());
                 save();

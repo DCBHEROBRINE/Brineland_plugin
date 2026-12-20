@@ -25,7 +25,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
 
-/** /settings GUI (server on/off switches, player tools, anti-cheat toggles, view distance) and /cam. */
+/** /settings GUI (server on/off switches, player tools, anti-cheat toggles). */
 public class Settings implements CommandExecutor, TabCompleter, Listener {
 
     static class SG implements InventoryHolder {
@@ -38,15 +38,13 @@ public class Settings implements CommandExecutor, TabCompleter, Listener {
         }
     }
 
-    static final String[][] CHECKS = {{"fly", "Anti-Fly"}, {"speed", "Anti-Speed"}, {"boatfly", "Anti-BoatFly"},
+    static final String[][] CHECKS = {{"fly", "Anti-Fly"}, {"boatfly", "Anti-BoatFly"},
             {"reach", "Anti-Reach"}, {"killaura", "Anti-KillAura"}, {"autototem", "Anti-AutoTotem"},
             {"xray", "Anti-XRay monitor"}, {"freecam", "Anti-Freecam (through walls)"}};
-    static final int[] VIEW = {8, 10, 12, 16, 20, 24, 32};
 
     final JavaPlugin pl;
     final File file;
     final YamlConfiguration cfg;
-    final Map<UUID, Object[]> cams = new HashMap<>();
 
     public Settings(JavaPlugin pl) {
         this.pl = pl;
@@ -54,15 +52,11 @@ public class Settings implements CommandExecutor, TabCompleter, Listener {
         file = new File(pl.getDataFolder(), "settings.yml");
         cfg = YamlConfiguration.loadConfiguration(file);
         Bukkit.getPluginManager().registerEvents(this, pl);
-        for (String c : new String[]{"settings", "cam"}) {
+        for (String c : new String[]{"settings"}) {
             PluginCommand pc = pl.getCommand(c);
             pc.setExecutor(this);
             pc.setTabCompleter(this);
         }
-        Bukkit.getScheduler().runTask(pl, () -> {
-            int v = cfg.getInt("view-distance", 0);
-            if (v > 0) applyView(v);
-        });
     }
 
     // ------------------------------------------------------------ switches
@@ -131,53 +125,6 @@ public class Settings implements CommandExecutor, TabCompleter, Listener {
         }
     }
 
-    int viewNow() {
-        int v = cfg.getInt("view-distance", 0);
-        return v > 0 ? v : Bukkit.getViewDistance();
-    }
-
-    void applyView(int v) {
-        for (World w : Bukkit.getWorlds()) {
-            w.setViewDistance(v);
-            w.setSendViewDistance(v);
-        }
-    }
-
-    // ------------------------------------------------------------ cam
-    void cam(Player p, Player t) {
-        Brineland bl = (Brineland) pl;
-        if (bl.pov != null && bl.pov.active(p)) {
-            say(p, "Leave /pov first (/pov off).");
-            return;
-        }
-        if (!cams.containsKey(p.getUniqueId())) cams.put(p.getUniqueId(), new Object[]{p.getGameMode(), p.getLocation()});
-        p.setGameMode(GameMode.SPECTATOR);
-        p.teleport(t.getLocation());
-        p.setSpectatorTarget(t);
-        say(p, "Now watching " + t.getName() + ". Use /cam exit to return.");
-    }
-
-    void camExit(Player p) {
-        Object[] o = cams.remove(p.getUniqueId());
-        if (o == null) {
-            say(p, "You are not using /cam.");
-            return;
-        }
-        p.setSpectatorTarget(null);
-        p.setGameMode((GameMode) o[0]);
-        p.teleport((Location) o[1]);
-        say(p, "Back to normal.");
-    }
-
-    @EventHandler
-    public void onQuit(PlayerQuitEvent e) {
-        Object[] o = cams.remove(e.getPlayer().getUniqueId());
-        if (o != null) {
-            e.getPlayer().setGameMode((GameMode) o[0]);
-            e.getPlayer().teleport((Location) o[1]);
-        }
-    }
-
     // ------------------------------------------------------------ menus
     void main(Player p) {
         SG g = new SG();
@@ -191,7 +138,7 @@ public class Settings implements CommandExecutor, TabCompleter, Listener {
                 "Cracked servers should use a login plugin (AuthMe)."));
         boolean wl = Bukkit.hasWhitelist();
         g.inv.setItem(11, it(wl ? Material.LIME_DYE : Material.GRAY_DYE, ChatColor.AQUA + "Whitelist: " + onoff(wl), "Click to switch."));
-        g.inv.setItem(12, it(Material.PLAYER_HEAD, ChatColor.AQUA + "Players", "Kick, ban, inventory, cam, teleport."));
+        g.inv.setItem(12, it(Material.PLAYER_HEAD, ChatColor.AQUA + "Players", "Kick, ban, inventory, teleport."));
         double tps = Math.min(20.0, Bukkit.getTPS()[0]);
         Runtime r = Runtime.getRuntime();
         long up = ManagementFactory.getRuntimeMXBean().getUptime() / 1000;
@@ -203,9 +150,6 @@ public class Settings implements CommandExecutor, TabCompleter, Listener {
         g.inv.setItem(15, it(Material.RED_BED, ChatColor.AQUA + "One-player sleep: " + onoff(on("sleep")),
                 "One sleeping player makes the night pass (animated)."));
         g.inv.setItem(16, it(Material.PAPER, ChatColor.AQUA + "Chat lock: " + onoff(on("chatlock")), "Only staff can talk when ON."));
-        g.inv.setItem(19, it(Material.SPYGLASS, ChatColor.AQUA + "View distance: " + viewNow() + " chunks",
-                "Click to cycle 8 / 10 / 12 / 16 / 20 / 24 / 32.", "Players must also raise their own render distance.",
-                "Higher values use more RAM and CPU."));
         g.inv.setItem(20, it(Material.IRON_DOOR, ChatColor.AQUA + "Login system: " + onoff(on("auth")),
                 "Cracked servers: players must /login.", "Premium servers skip it automatically."));
         p.openInventory(g.inv);
@@ -238,7 +182,6 @@ public class Settings implements CommandExecutor, TabCompleter, Listener {
         g.inv.setItem(10, it(Material.IRON_DOOR, ChatColor.GOLD + "Kick"));
         g.inv.setItem(11, it(Material.TNT, ChatColor.RED + "Ban", "Permanent ban."));
         g.inv.setItem(12, it(Material.CHEST, ChatColor.AQUA + "Open inventory", "View and edit."));
-        g.inv.setItem(13, it(Material.ENDER_EYE, ChatColor.AQUA + "Cam", "Watch them in spectator mode.", "/cam exit to return."));
         g.inv.setItem(14, it(Material.ENDER_PEARL, ChatColor.AQUA + "Teleport to player"));
         g.inv.setItem(22, it(Material.ARROW, ChatColor.YELLOW + "Back"));
         p.openInventory(g.inv);
@@ -293,18 +236,6 @@ public class Settings implements CommandExecutor, TabCompleter, Listener {
                 } else if (s == 16) {
                     flip("chatlock");
                     main(p);
-                } else if (s == 19) {
-                    int cur = viewNow(), next = VIEW[0];
-                    for (int v : VIEW) if (v > cur) {
-                        next = v;
-                        break;
-                    }
-                    cfg.set("view-distance", next);
-                    save();
-                    applyView(next);
-                    setProp("view-distance", String.valueOf(next));
-                    say(p, "View distance set to " + next + " chunks.");
-                    main(p);
                 } else if (s == 20) {
                     flip("auth");
                     main(p);
@@ -336,10 +267,7 @@ public class Settings implements CommandExecutor, TabCompleter, Listener {
                     p.closeInventory();
                     say(p, "Banned " + t.getName() + ".");
                 } else if (s == 12) p.openInventory(t.getInventory());
-                else if (s == 13) {
-                    p.closeInventory();
-                    cam(p, t);
-                } else if (s == 14) {
+                else if (s == 14) {
                     p.closeInventory();
                     p.teleport(t.getLocation());
                 }
@@ -364,28 +292,12 @@ public class Settings implements CommandExecutor, TabCompleter, Listener {
             say(s, "Players only.");
             return true;
         }
-        if (c.getName().equalsIgnoreCase("cam")) {
-            if (a.length == 0 || a[0].equalsIgnoreCase("exit")) {
-                camExit(p);
-                return true;
-            }
-            Player t = Bukkit.getPlayerExact(a[0]);
-            if (t == null) say(p, "Player not found.");
-            else if (t == p) say(p, "You can't watch yourself.");
-            else cam(p, t);
-            return true;
-        }
         main(p);
         return true;
     }
 
     @Override
     public List<String> onTabComplete(CommandSender s, Command c, String l, String[] a) {
-        if (c.getName().equalsIgnoreCase("cam") && a.length == 1) {
-            List<String> o = new ArrayList<>(Tab.players());
-            o.add("exit");
-            return Tab.filter(o, a);
-        }
         return new ArrayList<>();
     }
         }

@@ -27,7 +27,7 @@ import org.bukkit.util.Vector;
 import java.util.*;
 
 /**
- * Rivals guns: named sticks with resource-pack models, skins, durability and a magazine + reserve ammo.
+ * Rivals guns: named sticks with resource-pack models, 16 skins, a magazine and reserve ammo.
  * Left-click = shoot, right-click = reload. Guns only work inside a live match (or outside the arena world).
  */
 public class Guns implements Listener, CommandExecutor, TabCompleter {
@@ -37,17 +37,16 @@ public class Guns implements Listener, CommandExecutor, TabCompleter {
 
     static class Gun {
         final String id, name, slot, rarity;
-        final int price, maxDur, mag, pellets, burst, burstDelay, cooldown, reload;
+        final int price, mag, pellets, burst, burstDelay, cooldown, reload;
         final double dmg, spread, range, head;
 
-        Gun(String id, String name, String slot, String rarity, int price, int maxDur, int mag, double dmg, int pellets,
+        Gun(String id, String name, String slot, String rarity, int price, int mag, double dmg, int pellets,
             int burst, int burstDelay, int cooldown, int reload, double spread, double range, double head) {
             this.id = id;
             this.name = name;
             this.slot = slot;
             this.rarity = rarity;
             this.price = price;
-            this.maxDur = maxDur;
             this.mag = mag;
             this.dmg = dmg;
             this.pellets = pellets;
@@ -68,30 +67,42 @@ public class Guns implements Listener, CommandExecutor, TabCompleter {
     }
 
     static {
-        //  id, name, slot, rarity, price, durability, mag, dmg, pellets, burst, burstDelay, cooldown, reload, spread, range, headshot
-        reg(new Gun("pistol", "G17 Pistol", "secondary", "COMMON", 0, 2500, 15, 4.0, 1, 1, 0, 4, 35, 1.5, 40, 1.8));
-        reg(new Gun("revolver", "Colt Revolver", "secondary", "UNCOMMON", 600, 1500, 6, 8.0, 1, 1, 0, 10, 50, 1.0, 50, 1.8));
-        reg(new Gun("deagle", "Desert Eagle", "secondary", "RARE", 900, 1400, 7, 9.0, 1, 1, 0, 12, 45, 1.2, 55, 2.0));
-        reg(new Gun("mp5", "MP5", "primary", "COMMON", 0, 3000, 30, 3.0, 1, 5, 1, 10, 40, 3.5, 40, 1.5));
-        reg(new Gun("uzi", "Micro Uzi", "primary", "UNCOMMON", 700, 2200, 25, 2.6, 1, 4, 1, 8, 35, 5.0, 30, 1.4));
-        reg(new Gun("vector", "Vector SMG", "primary", "RARE", 1400, 2600, 33, 3.2, 1, 5, 1, 9, 38, 3.0, 38, 1.5));
-        reg(new Gun("ak47", "AK-47", "primary", "RARE", 1200, 2500, 30, 5.0, 1, 3, 2, 12, 60, 2.5, 60, 1.7));
-        reg(new Gun("m4", "Assault Rifle", "primary", "RARE", 1500, 2600, 30, 4.2, 1, 3, 2, 10, 50, 2.0, 70, 1.6));
-        reg(new Gun("scar", "Burst Rifle", "primary", "EPIC", 2200, 2400, 20, 6.0, 1, 2, 2, 12, 55, 1.5, 75, 1.8));
-        reg(new Gun("shotgun", "Pump Shotgun", "primary", "UNCOMMON", 1000, 1200, 6, 2.4, 8, 1, 0, 22, 60, 7.0, 22, 1.3));
-        reg(new Gun("sniper", "AWP Sniper", "primary", "EPIC", 2500, 1200, 5, 16.0, 1, 1, 0, 35, 70, 0.1, 150, 2.2));
-        reg(new Gun("minigun", "Minigun", "primary", "LEGENDARY", 4000, 3500, 100, 2.5, 1, 15, 1, 30, 100, 5.0, 50, 1.2));
+        //  id, name, slot, rarity, price, mag, dmg, pellets, burst, burstDelay, cooldown, reload, spread, range, headshot
+        reg(new Gun("pistol", "G17 Pistol", "secondary", "COMMON", 0, 15, 4.0, 1, 1, 0, 4, 35, 1.5, 40, 1.8));
+        reg(new Gun("revolver", "Colt Revolver", "secondary", "UNCOMMON", 600, 6, 8.0, 1, 1, 0, 10, 50, 1.0, 50, 1.8));
+        reg(new Gun("tec9", "Tec-9", "secondary", "UNCOMMON", 500, 18, 3.0, 1, 3, 1, 9, 38, 3.5, 30, 1.5));
+        reg(new Gun("deagle", "Desert Eagle", "secondary", "RARE", 900, 7, 9.0, 1, 1, 0, 12, 45, 1.2, 55, 2.0));
+        reg(new Gun("silenced", "Silenced Pistol", "secondary", "RARE", 1100, 12, 5.0, 1, 1, 0, 5, 36, 0.8, 45, 2.0));
+        reg(new Gun("mp5", "MP5", "primary", "COMMON", 0, 30, 3.0, 1, 5, 1, 10, 40, 3.5, 40, 1.5));
+        reg(new Gun("uzi", "Micro Uzi", "primary", "UNCOMMON", 700, 25, 2.6, 1, 4, 1, 8, 35, 5.0, 30, 1.4));
+        reg(new Gun("shotgun", "Pump Shotgun", "primary", "UNCOMMON", 1000, 6, 2.4, 8, 1, 0, 22, 60, 7.0, 22, 1.3));
+        reg(new Gun("dbs", "Double Barrel", "primary", "RARE", 1300, 2, 2.6, 10, 1, 0, 20, 45, 8.0, 20, 1.3));
+        reg(new Gun("vector", "Vector SMG", "primary", "RARE", 1400, 33, 3.2, 1, 5, 1, 9, 38, 3.0, 38, 1.5));
+        reg(new Gun("ak47", "AK-47", "primary", "RARE", 1200, 30, 5.0, 1, 3, 2, 12, 60, 2.5, 60, 1.7));
+        reg(new Gun("m4", "Assault Rifle", "primary", "RARE", 1500, 30, 4.2, 1, 3, 2, 10, 50, 2.0, 70, 1.6));
+        reg(new Gun("p90", "P90", "primary", "RARE", 1600, 50, 2.8, 1, 5, 1, 9, 38, 3.0, 38, 1.4));
+        reg(new Gun("famas", "Famas", "primary", "EPIC", 2000, 25, 4.6, 1, 3, 1, 10, 50, 1.8, 65, 1.7));
+        reg(new Gun("scar", "Burst Rifle", "primary", "EPIC", 2200, 20, 6.0, 1, 2, 2, 12, 55, 1.5, 75, 1.8));
+        reg(new Gun("lmg", "M249 LMG", "primary", "EPIC", 3200, 75, 3.4, 1, 8, 1, 14, 90, 4.0, 60, 1.4));
+        reg(new Gun("kar98", "Kar98k", "primary", "RARE", 1800, 5, 12.0, 1, 1, 0, 30, 60, 0.2, 120, 2.0));
+        reg(new Gun("sniper", "AWP Sniper", "primary", "EPIC", 2500, 5, 16.0, 1, 1, 0, 35, 70, 0.1, 150, 2.2));
+        reg(new Gun("minigun", "Minigun", "primary", "LEGENDARY", 4000, 100, 2.5, 1, 15, 1, 30, 100, 5.0, 50, 1.2));
+        reg(new Gun("railgun", "Railgun", "primary", "LEGENDARY", 5000, 3, 22.0, 1, 1, 0, 40, 80, 0.0, 200, 1.5));
     }
 
     /** id, name, chat color, price */
     static final String[][] SKINS = {
             {"default", "Standard", "WHITE", "0"}, {"gold", "Gold Plated", "GOLD", "1000"},
             {"neon", "Neon Pulse", "AQUA", "1200"}, {"crimson", "Crimson Fury", "RED", "1400"},
-            {"frost", "Frostbite", "BLUE", "1600"}, {"camo", "Jungle Camo", "GREEN", "1800"},
-            {"void", "Void Walker", "DARK_PURPLE", "3000"}, {"dragon", "Dragon Scale", "DARK_RED", "5000"}};
+            {"ocean", "Ocean Wave", "DARK_AQUA", "1500"}, {"frost", "Frostbite", "BLUE", "1600"},
+            {"toxic", "Toxic Waste", "GREEN", "1700"}, {"camo", "Jungle Camo", "DARK_GREEN", "1800"},
+            {"sakura", "Sakura Bloom", "LIGHT_PURPLE", "1900"}, {"carbon", "Carbon Fiber", "DARK_GRAY", "2200"},
+            {"magma", "Magma Core", "YELLOW", "2600"}, {"shadow", "Shadow Ops", "GRAY", "2800"},
+            {"void", "Void Walker", "DARK_PURPLE", "3000"}, {"galaxy", "Galaxy", "DARK_BLUE", "3500"},
+            {"dragon", "Dragon Scale", "DARK_RED", "5000"}, {"rainbow", "Rainbow Prism", "WHITE", "6000"}};
 
     final Brineland pl;
-    final NamespacedKey GUN, GID, MAG, RES, DUR, SKIN, KNIFE, NPC_KEY, SHOP_KEY;
+    final NamespacedKey GUN, GID, MAG, RES, SKIN, KNIFE, NPC_KEY, SHOP_KEY;
     final Map<UUID, Long> lastShot = new HashMap<>();
     final Map<String, BukkitTask> reloading = new HashMap<>();
     final Random rnd = new Random();
@@ -102,7 +113,6 @@ public class Guns implements Listener, CommandExecutor, TabCompleter {
         GID = new NamespacedKey(pl, "gun_uid");
         MAG = new NamespacedKey(pl, "gun_mag");
         RES = new NamespacedKey(pl, "gun_reserve");
-        DUR = new NamespacedKey(pl, "gun_dur");
         SKIN = new NamespacedKey(pl, "gun_skin");
         KNIFE = new NamespacedKey(pl, "knife");
         NPC_KEY = new NamespacedKey(pl, "npc");
@@ -144,11 +154,16 @@ public class Guns implements Listener, CommandExecutor, TabCompleter {
         return gun + "_" + skin;
     }
 
-    /** Builds a gun item. dur<0 means full durability. */
-    public ItemStack gunItem(String id, String skin, int dur, boolean fullAmmo) {
+    int reserveFor(Gun g) {
+        return g.mag * (g.mag >= 75 ? 2 : g.mag <= 3 ? 8 : 4);
+    }
+
+    /** Builds a gun item with a full magazine; fullAmmo also fills the reserve. */
+    public ItemStack gunItem(String id, String skin, boolean fullAmmo) {
         Gun g = GUNS.get(id.toLowerCase());
         if (g == null) return null;
         skin = skinDef(skin)[0];
+        int res = fullAmmo ? reserveFor(g) : 0;
         ItemStack it = new ItemStack(Material.STICK);
         ItemMeta m = it.getItemMeta();
         var c = m.getPersistentDataContainer();
@@ -156,10 +171,9 @@ public class Guns implements Listener, CommandExecutor, TabCompleter {
         c.set(GID, PersistentDataType.STRING, UUID.randomUUID().toString());
         c.set(SKIN, PersistentDataType.STRING, skin);
         c.set(MAG, PersistentDataType.INTEGER, g.mag);
-        c.set(RES, PersistentDataType.INTEGER, fullAmmo ? g.mag * (g.id.equals("minigun") ? 2 : 4) : 0);
-        c.set(DUR, PersistentDataType.INTEGER, dur < 0 ? g.maxDur : Math.min(dur, g.maxDur));
+        c.set(RES, PersistentDataType.INTEGER, res);
         m.setItemModel(new NamespacedKey(pl, modelId(g.id, skin)));
-        style(m, g, skin, g.mag, fullAmmo ? g.mag * (g.id.equals("minigun") ? 2 : 4) : 0, dur < 0 ? g.maxDur : dur, false);
+        style(m, g, skin, g.mag, res, false);
         it.setItemMeta(m);
         return it;
     }
@@ -186,31 +200,29 @@ public class Guns implements Listener, CommandExecutor, TabCompleter {
         return it;
     }
 
-    String bar(int cur, int max) {
-        int n = 10, f = max <= 0 ? 0 : (int) Math.round(10.0 * cur / max);
-        ChatColor c = cur * 4 < max ? ChatColor.RED : cur * 2 < max ? ChatColor.YELLOW : ChatColor.GREEN;
-        StringBuilder sb = new StringBuilder(c.toString());
-        for (int i = 0; i < n; i++) sb.append(i < f ? "|" : ChatColor.DARK_GRAY + "|").append(i == f - 1 ? ChatColor.DARK_GRAY.toString() : "");
-        return sb.toString();
-    }
-
-    void style(ItemMeta m, Gun g, String skin, int mag, int reserve, int dur, boolean reloadingNow) {
-        String status = dur <= 0 ? ChatColor.DARK_RED + "BROKEN" : reloadingNow ? ChatColor.YELLOW + "Reloading..."
-                : mag <= 0 ? ChatColor.RED + "EMPTY" : ChatColor.GREEN + "Ready";
+    void style(ItemMeta m, Gun g, String skin, int mag, int reserve, boolean reloadingNow) {
+        String status = reloadingNow ? ChatColor.YELLOW + "Reloading..." : mag <= 0 ? ChatColor.RED + "EMPTY" : ChatColor.GREEN + "Ready";
         ChatColor sc = skinColor(skin);
         m.setDisplayName(sc + "" + ChatColor.BOLD + g.name + " " + ChatColor.GRAY + "[" + ChatColor.WHITE + mag + ChatColor.GRAY + "/"
                 + g.mag + "] " + ChatColor.DARK_GRAY + "| " + ChatColor.WHITE + reserve);
         List<String> l = new ArrayList<>();
         l.add(rarityColor(g.rarity) + g.rarity + ChatColor.GRAY + " " + g.slot + "  " + sc + skinDef(skin)[1]);
         l.add(ChatColor.GRAY + "Status: " + status);
-        l.add(ChatColor.GRAY + "Durability: " + bar(dur, g.maxDur) + ChatColor.GRAY + " " + dur + "/" + g.maxDur);
         l.add(ChatColor.GRAY + "Damage: " + ChatColor.WHITE + g.dmg + (g.pellets > 1 ? " x" + g.pellets : "") + (g.burst > 1 ? " x" + g.burst + " burst" : "")
                 + ChatColor.GRAY + "  Range: " + ChatColor.WHITE + (int) g.range);
         l.add("");
         l.add(ChatColor.GREEN + "Left-click: shoot  " + ChatColor.YELLOW + "Right-click: reload");
-        if (g.id.equals("sniper")) l.add(ChatColor.GREEN + "Sneak: zoom and aim");
-        if (g.id.equals("minigun")) l.add(ChatColor.RED + "Heavy: slows you down");
+        if (isScoped(g.id)) l.add(ChatColor.GREEN + "Sneak: zoom and aim");
+        if (isHeavy(g.id)) l.add(ChatColor.RED + "Heavy: slows you down");
         m.setLore(l);
+    }
+
+    static boolean isScoped(String id) {
+        return id.equals("sniper") || id.equals("kar98") || id.equals("railgun");
+    }
+
+    static boolean isHeavy(String id) {
+        return id.equals("minigun") || id.equals("lmg");
     }
 
     String gunId(ItemStack it) {
@@ -232,13 +244,12 @@ public class Guns implements Listener, CommandExecutor, TabCompleter {
         return s == null ? "default" : s;
     }
 
-    void write(Player p, int slot, ItemStack it, Gun g, int mag, int res, int dur, boolean reloadingNow) {
+    void write(Player p, int slot, ItemStack it, Gun g, int mag, int res, boolean reloadingNow) {
         ItemMeta m = it.getItemMeta();
         var c = m.getPersistentDataContainer();
         c.set(MAG, PersistentDataType.INTEGER, mag);
         c.set(RES, PersistentDataType.INTEGER, res);
-        c.set(DUR, PersistentDataType.INTEGER, dur);
-        style(m, g, skinOf(it), mag, res, dur, reloadingNow);
+        style(m, g, skinOf(it), mag, res, reloadingNow);
         it.setItemMeta(m);
         p.getInventory().setItem(slot, it);
     }
@@ -251,36 +262,21 @@ public class Guns implements Listener, CommandExecutor, TabCompleter {
         p.sendActionBar(Component.text(text, c));
     }
 
-    // ------------------------------------------------------------ match kit and durability sync
-    /** Gives the player's saved loadout (guns with their skins, durability and full ammo) plus the knife. */
+    // ------------------------------------------------------------ match kit
+    /** Gives the player's saved loadout (guns with their skins and full ammo) plus the knife. */
     public void giveLoadout(Player p) {
         Data d = pl.data;
         UUID u = p.getUniqueId();
         p.getInventory().clear();
-        String prim = d.primary(u), sec = d.secondary(u);
-        String[] want = {prim, sec};
+        String[] want = {d.primary(u), d.secondary(u)};
         for (int i = 0; i < 2; i++) {
             String id = want[i];
-            Gun g = GUNS.get(id);
-            if (g == null || !d.ownsGun(u, id) || d.dur(u, id) <= 0) {
-                String fb = i == 0 ? "mp5" : "pistol";
-                if (g != null && d.dur(u, id) <= 0) p.sendMessage(Brineland.P + g.name + " is broken. Using " + GUNS.get(fb).name + " this match. Repair it at the Armory.");
-                id = fb;
-                g = GUNS.get(fb);
-            }
-            ItemStack it = gunItem(id, d.skin(u, id), d.dur(u, id), true);
+            if (GUNS.get(id) == null || !d.ownsGun(u, id)) id = i == 0 ? "mp5" : "pistol";
+            ItemStack it = gunItem(id, d.skin(u, id), true);
             if (it != null) p.getInventory().setItem(i, it);
         }
         p.getInventory().setItem(2, knifeItem(d.skin(u, "knife")));
         p.getInventory().setHeldItemSlot(0);
-    }
-
-    /** Copies the durability of every gun the player carries back into saved data. */
-    public void syncDurability(Player p) {
-        for (ItemStack it : p.getInventory().getContents()) {
-            String id = gunId(it);
-            if (id != null) pl.data.setDur(p.getUniqueId(), id, geti(it, DUR));
-        }
     }
 
     // ------------------------------------------------------------ shooting
@@ -344,20 +340,15 @@ public class Guns implements Listener, CommandExecutor, TabCompleter {
             msg(p, "Reloading...", NamedTextColor.YELLOW);
             return;
         }
-        int dur = geti(it, DUR), mag = geti(it, MAG), res = geti(it, RES);
+        int mag = geti(it, MAG), res = geti(it, RES);
         lastShot.put(p.getUniqueId(), now);
-        if (dur <= 0) {
-            sound(p.getLocation(), "entity.item.break", 0.6f, 1.4f);
-            msg(p, g.name + " is BROKEN - repair it at the Armory", NamedTextColor.DARK_RED);
-            return;
-        }
         if (mag <= 0) {
             sound(p.getLocation(), "block.lever.click", 1f, 1.6f);
             msg(p, "EMPTY - right-click to reload", NamedTextColor.RED);
             return;
         }
         int shots = Math.min(g.burst, mag);
-        write(p, p.getInventory().getHeldItemSlot(), it, g, mag - shots, res, dur - 1, false);
+        write(p, p.getInventory().getHeldItemSlot(), it, g, mag - shots, res, false);
         for (int i = 0; i < shots; i++) {
             if (i == 0) shootOnce(p, g);
             else Bukkit.getScheduler().runTaskLater(pl, () -> {
@@ -375,10 +366,18 @@ public class Guns implements Listener, CommandExecutor, TabCompleter {
         p.getWorld().spawnParticle(Particle.FLAME, eye.clone().add(base.clone().multiply(0.8)), 2, 0.02, 0.02, 0.02, 0.01);
         switch (g.id) {
             case "shotgun":
+            case "dbs":
                 sound(eye, "entity.generic.explode", 0.7f, 1.6f);
                 break;
             case "sniper":
+            case "kar98":
                 sound(eye, "entity.generic.explode", 1f, 1.9f);
+                break;
+            case "railgun":
+                sound(eye, "entity.lightning_bolt.thunder", 0.6f, 2f);
+                break;
+            case "silenced":
+                sound(eye, "entity.firework_rocket.shoot", 0.5f, 1.7f);
                 break;
             case "revolver":
             case "deagle":
@@ -450,11 +449,7 @@ public class Guns implements Listener, CommandExecutor, TabCompleter {
         if (!allowed(p)) return;
         String gid = gid(it);
         if (gid == null || reloading.containsKey(gid)) return;
-        int mag = geti(it, MAG), res = geti(it, RES), dur = geti(it, DUR);
-        if (dur <= 0) {
-            msg(p, g.name + " is BROKEN - repair it at the Armory", NamedTextColor.DARK_RED);
-            return;
-        }
+        int mag = geti(it, MAG), res = geti(it, RES);
         if (mag >= g.mag) {
             msg(p, "Magazine is full.", NamedTextColor.GRAY);
             return;
@@ -464,7 +459,7 @@ public class Guns implements Listener, CommandExecutor, TabCompleter {
             msg(p, "No reserve ammo left!", NamedTextColor.RED);
             return;
         }
-        write(p, p.getInventory().getHeldItemSlot(), it, g, mag, res, dur, true);
+        write(p, p.getInventory().getHeldItemSlot(), it, g, mag, res, true);
         sound(p.getLocation(), "item.crossbow.loading_start", 1f, 1f);
         msg(p, "Reloading " + g.name + "...", NamedTextColor.YELLOW);
         reloading.put(gid, Bukkit.getScheduler().runTaskLater(pl, () -> finishReload(p, gid, g), g.reload));
@@ -476,9 +471,9 @@ public class Guns implements Listener, CommandExecutor, TabCompleter {
         ItemStack[] c = p.getInventory().getContents();
         for (int i = 0; i < c.length; i++) {
             if (!gid.equals(gid(c[i]))) continue;
-            int mag = geti(c[i], MAG), res = geti(c[i], RES), dur = geti(c[i], DUR);
+            int mag = geti(c[i], MAG), res = geti(c[i], RES);
             int take = Math.min(g.mag - mag, res);
-            write(p, i, c[i], g, mag + take, res - take, dur, false);
+            write(p, i, c[i], g, mag + take, res - take, false);
             sound(p.getLocation(), "item.crossbow.loading_end", 1f, 1f);
             msg(p, g.name + " reloaded: " + (mag + take) + "/" + g.mag + "  |  reserve " + (res - take), NamedTextColor.GREEN);
             return;
@@ -495,7 +490,7 @@ public class Guns implements Listener, CommandExecutor, TabCompleter {
         Gun g = id == null ? null : GUNS.get(id);
         if (g == null) return;
         ItemMeta m = it.getItemMeta();
-        style(m, g, skinOf(it), geti(it, MAG), geti(it, RES), geti(it, DUR), false);
+        style(m, g, skinOf(it), geti(it, MAG), geti(it, RES), false);
         it.setItemMeta(m);
     }
 
@@ -513,15 +508,14 @@ public class Guns implements Listener, CommandExecutor, TabCompleter {
     public void onQuit(PlayerQuitEvent e) {
         for (ItemStack i : e.getPlayer().getInventory().getContents()) cancelReload(e.getPlayer(), i);
         lastShot.remove(e.getPlayer().getUniqueId());
-        syncDurability(e.getPlayer());
     }
 
     void heavyTick() {
         for (Player p : Bukkit.getOnlinePlayers()) {
             String id = gunId(p.getInventory().getItemInMainHand());
             if (id == null) continue;
-            if (id.equals("minigun")) p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 25, 1, false, false, false));
-            else if (id.equals("sniper") && p.isSneaking())
+            if (isHeavy(id)) p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 25, id.equals("minigun") ? 1 : 0, false, false, false));
+            else if (isScoped(id) && p.isSneaking())
                 p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 25, 4, false, false, false));
         }
     }
@@ -550,7 +544,7 @@ public class Guns implements Listener, CommandExecutor, TabCompleter {
                     s.sendMessage(Brineland.P + "Specify an online player.");
                     return true;
                 }
-                ItemStack it = a[1].equalsIgnoreCase("knife") ? knifeItem(skin) : gunItem(a[1], skin, -1, true);
+                ItemStack it = a[1].equalsIgnoreCase("knife") ? knifeItem(skin) : gunItem(a[1], skin, true);
                 if (it == null) {
                     s.sendMessage(Brineland.P + "Unknown gun. Use /gun list.");
                     return true;
@@ -562,7 +556,7 @@ public class Guns implements Listener, CommandExecutor, TabCompleter {
             case "kit": {
                 Player t = a.length > 1 ? Bukkit.getPlayerExact(a[1]) : s instanceof Player ? (Player) s : null;
                 if (t == null) return false;
-                for (String id : GUNS.keySet()) give(t, gunItem(id, "default", -1, true));
+                for (String id : GUNS.keySet()) give(t, gunItem(id, "default", true));
                 give(t, knifeItem("default"));
                 s.sendMessage(Brineland.P + "Gave every gun to " + t.getName() + ".");
                 return true;

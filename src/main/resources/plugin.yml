@@ -1,5 +1,5 @@
 name: Brineland
-version: '3.0'
+version: '4.0'
 main: me.brineland.Brineland
 api-version: '26.4'
 description: 'Brineland Rivals: shooting game with guns, skins, shop, matchmaking and essentials'
@@ -22,24 +22,6 @@ commands:
   delwarp:
     usage: /delwarp <name>
     permission: brineland.delwarp
-  tpa:
-    usage: /tpa <player>
-    permission: brineland.tpa
-  tpaccept:
-    usage: /tpaccept
-    permission: brineland.tpaccept
-  tp:
-    usage: /tp <player>
-    permission: brineland.tp
-  tphere:
-    usage: /tphere <player>
-    permission: brineland.tphere
-  tpo:
-    usage: /tpo <player>
-    permission: brineland.tpo
-  back:
-    usage: /back [player]
-    permission: brineland.back
   setspawn:
     usage: /setspawn
     permission: brineland.setspawn
@@ -145,9 +127,6 @@ commands:
     aliases:
     - serversettings
     permission: brineland.settings
-  cam:
-    usage: /cam <player|exit>
-    permission: brineland.cam
   rtp:
     usage: /rtp
     permission: brineland.rtp
@@ -169,11 +148,6 @@ commands:
   freeze:
     usage: /freeze <player>
     permission: brineland.freeze
-  vanish:
-    usage: /vanish
-    aliases:
-    - v
-    permission: brineland.vanish
   clearchat:
     usage: /clearchat
     aliases:
@@ -185,24 +159,11 @@ commands:
   ping:
     usage: /ping [player]
     permission: brineland.ping
-  chunkloader:
-    usage: /chunkloader <here|spawn|list|remove|clear> [radius]
-    aliases:
-    - chunkload
-    permission: brineland.chunkloader
-  viewdistance:
-    usage: /viewdistance <2-32|reset>
-    aliases:
-    - vd
-    permission: brineland.viewdistance
   brineland:
     usage: /brineland [help|doctor]
     aliases:
     - bl
     permission: brineland.brineland
-  pov:
-    usage: /pov [side|left|back|front|off] [distance]
-    permission: brineland.pov
   accessories:
     usage: /accessories [parrot <color>|particles <name>|off]
     aliases:
@@ -249,7 +210,7 @@ commands:
     - guns
     permission: brineland.gun
   queue:
-    usage: /queue [1v1|2v2|3v3|leave]
+    usage: /queue [1v1|2v2|3v3|4v4|leave]
     aliases:
     - q
     permission: brineland.queue
@@ -275,9 +236,6 @@ commands:
   homes:
     usage: /homes
     permission: brineland.homes
-  tpdeny:
-    usage: /tpdeny
-    permission: brineland.tpdeny
   warps:
     usage: /warps
     permission: brineland.warps
@@ -294,6 +252,19 @@ commands:
     aliases:
     - info
     permission: brineland.server
+  pay:
+    usage: /pay <player> <amount>
+    permission: brineland.pay
+  maps:
+    usage: /maps
+    aliases:
+    - favmap
+    permission: brineland.maps
+  practice:
+    usage: /practice [easy|normal|hard]
+    aliases:
+    - bot
+    permission: brineland.practice
 permissions:
   brineland.sethome:
     default: true
@@ -307,18 +278,6 @@ permissions:
     default: true
   brineland.delwarp:
     default: op
-  brineland.tpa:
-    default: true
-  brineland.tpaccept:
-    default: true
-  brineland.tp:
-    default: op
-  brineland.tphere:
-    default: op
-  brineland.tpo:
-    default: op
-  brineland.back:
-    default: true
   brineland.setspawn:
     default: op
   brineland.spawn:
@@ -385,8 +344,6 @@ permissions:
     default: op
   brineland.settings:
     default: op
-  brineland.cam:
-    default: op
   brineland.rtp:
     default: op
   brineland.sit:
@@ -401,21 +358,13 @@ permissions:
     default: op
   brineland.freeze:
     default: op
-  brineland.vanish:
-    default: op
   brineland.clearchat:
     default: op
   brineland.lockchat:
     default: op
   brineland.ping:
     default: op
-  brineland.chunkloader:
-    default: op
-  brineland.viewdistance:
-    default: op
   brineland.brineland:
-    default: op
-  brineland.pov:
     default: op
   brineland.accessories:
     default: true
@@ -453,8 +402,6 @@ permissions:
     default: op
   brineland.homes:
     default: true
-  brineland.tpdeny:
-    default: true
   brineland.warps:
     default: true
   brineland.reply:
@@ -462,6 +409,12 @@ permissions:
   brineland.rules:
     default: true
   brineland.server:
+    default: true
+  brineland.pay:
+    default: true
+  brineland.maps:
+    default: true
+  brineland.practice:
     default: true
   brineland.admin:
     default: op
@@ -480,12 +433,6 @@ permissions:
       brineland.setwarp: true
       brineland.warp: true
       brineland.delwarp: true
-      brineland.tpa: true
-      brineland.tpaccept: true
-      brineland.tp: true
-      brineland.tphere: true
-      brineland.tpo: true
-      brineland.back: true
       brineland.setspawn: true
       brineland.spawn: true
       brineland.kit: true
@@ -519,7 +466,6 @@ permissions:
       brineland.citizens: true
       brineland.shopkeeper: true
       brineland.settings: true
-      brineland.cam: true
       brineland.rtp: true
       brineland.sit: true
       brineland.hat: true
@@ -527,14 +473,10 @@ permissions:
       brineland.lightning: true
       brineland.slap: true
       brineland.freeze: true
-      brineland.vanish: true
       brineland.clearchat: true
       brineland.lockchat: true
       brineland.ping: true
-      brineland.chunkloader: true
-      brineland.viewdistance: true
       brineland.brineland: true
-      brineland.pov: true
       brineland.accessories: true
       brineland.login: true
       brineland.register: true
@@ -553,10 +495,12 @@ permissions:
       brineland.top: true
       brineland.arena: true
       brineland.homes: true
-      brineland.tpdeny: true
       brineland.warps: true
       brineland.reply: true
       brineland.rules: true
       brineland.server: true
+      brineland.pay: true
+      brineland.maps: true
+      brineland.practice: true
       brineland.admin: true
       brineland.alerts: true

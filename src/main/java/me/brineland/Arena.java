@@ -5,7 +5,9 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.title.Title;
 import org.bukkit.*;
 import org.bukkit.command.*;
+import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Zombie;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -16,6 +18,7 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.*;
 import org.bukkit.event.weather.WeatherChangeEvent;
+import org.bukkit.inventory.EntityEquipment;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
@@ -27,11 +30,17 @@ import org.bukkit.scoreboard.Criteria;
 import org.bukkit.scoreboard.DisplaySlot;
 import org.bukkit.scoreboard.Objective;
 import org.bukkit.scoreboard.Scoreboard;
+import org.bukkit.util.Vector;
 
 import java.util.*;
 
-/** Matchmaking and rounds like Rivals: queue for 1v1 / 2v2 / 3v3, first team to win the rounds wins the match. */
+/**
+ * Matchmaking and rounds like Rivals: queue for 1v1 / 2v2 / 3v3 / 4v4, first team to win the rounds wins the match.
+ * Also practice matches against a bot, and a favourite-map picker.
+ */
 public class Arena implements Listener, CommandExecutor, TabCompleter {
+
+    static final int MAX_SIZE = 4;
 
     static class Match {
         ArenaWorld.MapDef map;
@@ -44,9 +53,17 @@ public class Arena implements Listener, CommandExecutor, TabCompleter {
         String state = "COUNTDOWN";
         boolean over;
         BukkitTask task;
+        // practice match against a bot
+        boolean practice, botAlive;
+        String diff = "normal";
+        Mob bot;
+        long botNext, botMove;
+        int botSide = 1;
     }
 
     static class QG implements InventoryHolder {
+        String type;
+        final Map<Integer, String> map = new HashMap<>();
         Inventory inv;
 
         public Inventory getInventory() {
@@ -66,27 +83,21 @@ public class Arena implements Listener, CommandExecutor, TabCompleter {
     public Arena(Brineland pl) {
         this.pl = pl;
         LOBBY = new NamespacedKey(pl, "lobby_item");
-        for (int i = 1; i <= 3; i++) queues.put(i, new ArrayDeque<>());
+        for (int i = 1; i <= MAX_SIZE; i++) queues.put(i, new ArrayDeque<>());
         Bukkit.getPluginManager().registerEvents(this, pl);
-        for (String c : new String[]{"queue", "leavequeue", "lobby", "stats", "top", "arena"}) {
+        for (String c : new String[]{"queue", "leavequeue", "lobby", "stats", "top", "arena", "maps", "practice"}) {
             PluginCommand pc = pl.getCommand(c);
             if (pc == null) continue;
             pc.setExecutor(this);
             pc.setTabCompleter(this);
         }
         Bukkit.getScheduler().runTaskTimer(pl, this::tryStartAll, 40, 40);
+        Bukkit.getScheduler().runTaskTimer(pl, this::botTick, 10, 4);
     }
 
     // ------------------------------------------------------------ helpers
-    FileConfigurationShim cfg() {
-        return new FileConfigurationShim();
-    }
-
-    /** tiny wrapper so the numbers come from config.yml with defaults. */
-    final class FileConfigurationShim {
-        int i(String k, int def) {
-            return pl.getConfig().getInt("arena." + k, def);
-        }
+    int ci(String k, int def) {
+        return pl.getConfig().getInt("arena." + k, def);
     }
 
     ArenaWorld aw() {
@@ -103,6 +114,10 @@ public class Arena implements Listener, CommandExecutor, TabCompleter {
 
     boolean inArena(Player p) {
         return ready() && aw().isArenaWorld(p.getWorld());
+    }
+
+    boolean locked(Player p) {
+        return pl.auth != null && pl.auth.isLocked(p);
     }
 
     public boolean canShoot(Player p) {
@@ -137,6 +152,7 @@ public class Arena implements Listener, CommandExecutor, TabCompleter {
         p.getInventory().setItem(0, lobbyItem(Material.COMPASS, "ui_queue", ChatColor.RED + "" + ChatColor.BOLD + "Find a Match", "queue"));
         p.getInventory().setItem(1, lobbyItem(Material.EMERALD, "ui_shop", ChatColor.GOLD + "" + ChatColor.BOLD + "Armory", "shop"));
         p.getInventory().setItem(2, lobbyItem(Material.BOOK, "ui_stats", ChatColor.AQUA + "" + ChatColor.BOLD + "Your Stats", "stats"));
+        p.getInventory().setItem(3, lobbyItem(Material.MAP, "ui_map", ChatColor.GREEN + "" + ChatColor.BOLD + "Favourite Map", "map"));
         p.getInventory().setHeldItemSlot(0);
     }
 
@@ -147,62 +163,112 @@ public class Arena implements Listener, CommandExecutor, TabCompleter {
         p.setGameMode(GameMode.ADVENTURE);
         p.setHealth(p.getMaxHealth());
         p.setFoodLevel(20);
-        for (PotionEffect ef : new ArrayList<>(p.getActivePotionEffects())) {
-            if (pl.auth != null && pl.auth.isLocked(p)) break;
-            p.removePotionEffect(ef.getType());
-        }
+        if (!locked(p)) for (PotionEffect ef : new ArrayList<>(p.getActivePotionEffects())) p.removePotionEffect(ef.getType());
         p.setFireTicks(0);
+        p.setPlayerTime(ArenaWorld.LOBBY_TIME, false);
         p.teleport(aw().lobby);
         lobbyKit(p);
     }
 
-    // ------------------------------------------------------------ queue
+    // ------------------------------------------------------------ menus
+    ItemStack item(Material m, String name, String... lore) {
+        ItemStack it = new ItemStack(m);
+        ItemMeta im = it.getItemMeta();
+        im.setDisplayName(name);
+        List<String> l = new ArrayList<>();
+        for (String x : lore) l.add(ChatColor.GRAY + x);
+        im.setLore(l);
+        it.setItemMeta(im);
+        return it;
+    }
+
     void queueMenu(Player p) {
         QG g = new QG();
-        g.inv = Bukkit.createInventory(g, 27, ChatColor.DARK_GRAY + "Find a match");
-        String[] names = {"1 v 1 Duel", "2 v 2", "3 v 3"};
-        Material[] mats = {Material.IRON_SWORD, Material.DIAMOND_SWORD, Material.NETHERITE_SWORD};
-        for (int i = 1; i <= 3; i++) {
-            ItemStack it = new ItemStack(mats[i - 1]);
-            ItemMeta m = it.getItemMeta();
-            m.setDisplayName(ChatColor.GREEN + "" + ChatColor.BOLD + names[i - 1]);
-            m.setLore(Arrays.asList(ChatColor.GRAY + "In queue: " + queues.get(i).size(), ChatColor.YELLOW + "Click to join",
-                    ChatColor.GRAY + "First to " + cfg().i("rounds-to-win", 3) + " rounds wins."));
-            it.setItemMeta(m);
-            g.inv.setItem(8 + i * 2, it);
+        g.type = "queue";
+        g.inv = Bukkit.createInventory(g, 45, ChatColor.DARK_GRAY + "" + ChatColor.BOLD + "\u00bb " + ChatColor.RED + "" + ChatColor.BOLD + "FIND A MATCH" + ChatColor.DARK_GRAY + "" + ChatColor.BOLD + " \u00ab");
+        Material[] mats = {Material.IRON_SWORD, Material.DIAMOND_SWORD, Material.NETHERITE_SWORD, Material.GOLDEN_SWORD};
+        int[] slots = {10, 12, 14, 16};
+        for (int i = 1; i <= MAX_SIZE; i++) {
+            g.inv.setItem(slots[i - 1], item(mats[i - 1], ChatColor.GREEN + "" + ChatColor.BOLD + i + " v " + i,
+                    "In queue: " + queues.get(i).size(), "First to " + ci("rounds-to-win", 3) + " rounds wins.", ChatColor.YELLOW + "Click to join"));
+            g.map.put(slots[i - 1], "q" + i);
         }
-        ItemStack b = new ItemStack(Material.BARRIER);
-        ItemMeta bm = b.getItemMeta();
-        bm.setDisplayName(ChatColor.RED + "Leave queue");
-        b.setItemMeta(bm);
-        g.inv.setItem(22, b);
+        String[] diffs = {"easy", "normal", "hard"};
+        ChatColor[] cols = {ChatColor.GREEN, ChatColor.YELLOW, ChatColor.RED};
+        for (int i = 0; i < 3; i++) {
+            g.inv.setItem(20 + i * 2, pl.armory.icon("ui_practice", cols[i] + "" + ChatColor.BOLD + "Practice: " + diffs[i].toUpperCase(),
+                    "Play against a bot.", "No coins or ELO.", ChatColor.YELLOW + "Click to start"));
+            g.map.put(20 + i * 2, "p" + diffs[i]);
+        }
+        g.inv.setItem(38, item(Material.BARRIER, ChatColor.RED + "Leave queue"));
+        g.map.put(38, "leave");
+        g.inv.setItem(40, pl.armory.icon("ui_map", ChatColor.GREEN + "" + ChatColor.BOLD + "Favourite Map", "Pick the arena you like."));
+        g.map.put(40, "map");
+        g.inv.setItem(42, pl.armory.icon("ui_stats", ChatColor.AQUA + "" + ChatColor.BOLD + "Your Stats"));
+        g.map.put(42, "stats");
+        pl.armory.frame(g.inv, false);
+        p.openInventory(g.inv);
+    }
+
+    public void mapMenu(Player p) {
+        QG g = new QG();
+        g.type = "maps";
+        int fav = pl.data.favMap(p.getUniqueId());
+        g.inv = Bukkit.createInventory(g, 36, ChatColor.DARK_GRAY + "" + ChatColor.BOLD + "\u00bb " + ChatColor.GREEN + "" + ChatColor.BOLD + "FAVOURITE MAP" + ChatColor.DARK_GRAY + "" + ChatColor.BOLD + " \u00ab");
+        int[] slots = {10, 12, 14, 16, 19, 21, 23, 25};
+        for (int i = 0; i < 8; i++) {
+            g.inv.setItem(slots[i], pl.armory.icon("ui_map_" + i, ChatColor.GOLD + "" + ChatColor.BOLD + ArenaWorld.NAMES[i],
+                    fav == i ? ChatColor.GREEN + "" + ChatColor.BOLD + "YOUR FAVOURITE" : ChatColor.YELLOW + "Click to make it your favourite",
+                    "Matches are played on the favourite", "map of most players in the match."));
+            g.map.put(slots[i], "m" + i);
+        }
+        g.inv.setItem(30, item(Material.BARRIER, ChatColor.RED + "" + ChatColor.BOLD + "No favourite (random)", fav < 0 ? "Selected" : "Click to choose"));
+        g.map.put(30, "none");
+        g.inv.setItem(32, pl.armory.icon("ui_back", ChatColor.YELLOW + "" + ChatColor.BOLD + "Back"));
+        g.map.put(32, "back");
+        pl.armory.frame(g.inv, false);
         p.openInventory(g.inv);
     }
 
     @EventHandler
-    public void onQueueClick(InventoryClickEvent e) {
-        if (!(e.getInventory().getHolder() instanceof QG)) return;
+    public void onMenuClick(InventoryClickEvent e) {
+        if (!(e.getInventory().getHolder() instanceof QG g)) return;
         e.setCancelled(true);
         if (!(e.getWhoClicked() instanceof Player p) || e.getClickedInventory() != e.getInventory()) return;
-        int s = e.getSlot();
-        p.closeInventory();
-        if (s == 10) joinQueue(p, 1);
-        else if (s == 12) joinQueue(p, 2);
-        else if (s == 14) joinQueue(p, 3);
-        else if (s == 22) leaveQueue(p, true);
+        String k = g.map.get(e.getSlot());
+        if (k == null) return;
+        if (g.type.equals("queue")) {
+            p.closeInventory();
+            if (k.startsWith("q")) joinQueue(p, k.charAt(1) - '0');
+            else if (k.startsWith("p")) practice(p, k.substring(1));
+            else if (k.equals("leave")) leaveQueue(p, true);
+            else if (k.equals("map")) mapMenu(p);
+            else if (k.equals("stats")) stats(p, p);
+        } else {
+            if (k.equals("back")) {
+                queueMenu(p);
+                return;
+            }
+            int v = k.equals("none") ? -1 : Integer.parseInt(k.substring(1));
+            pl.data.setFavMap(p.getUniqueId(), v);
+            say(p, v < 0 ? "Favourite map cleared." : ChatColor.GREEN + "Your favourite map is now " + ArenaWorld.NAMES[v] + ".");
+            p.playSound(p.getLocation(), "entity.experience_orb.pickup", 0.8f, 1.3f);
+            mapMenu(p);
+        }
     }
 
     @EventHandler
-    public void onQueueDrag(InventoryDragEvent e) {
+    public void onMenuDrag(InventoryDragEvent e) {
         if (e.getInventory().getHolder() instanceof QG) e.setCancelled(true);
     }
 
+    // ------------------------------------------------------------ queue
     void joinQueue(Player p, int size) {
         if (!ready()) {
             say(p, "The arena is not ready yet.");
             return;
         }
-        if (pl.auth != null && pl.auth.isLocked(p)) {
+        if (locked(p)) {
             say(p, "Log in first.");
             return;
         }
@@ -227,7 +293,21 @@ public class Arena implements Listener, CommandExecutor, TabCompleter {
     }
 
     void tryStartAll() {
-        for (int i = 1; i <= 3; i++) tryStart(i);
+        if (!ready()) return;
+        for (int i = 1; i <= MAX_SIZE; i++) tryStart(i);
+    }
+
+    ArenaWorld.MapDef chooseMap(List<Player> players, List<ArenaWorld.MapDef> free) {
+        int[] votes = new int[8];
+        for (Player p : players) {
+            int f = pl.data.favMap(p.getUniqueId());
+            if (f >= 0 && f < 8) votes[f]++;
+        }
+        int best = 0;
+        for (ArenaWorld.MapDef m : free) best = Math.max(best, votes[m.idx]);
+        List<ArenaWorld.MapDef> pick = new ArrayList<>();
+        for (ArenaWorld.MapDef m : free) if (best == 0 || votes[m.idx] == best) pick.add(m);
+        return pick.get(rnd.nextInt(pick.size()));
     }
 
     void tryStart(int size) {
@@ -250,7 +330,7 @@ public class Arena implements Listener, CommandExecutor, TabCompleter {
                 }
                 return;
             }
-            startMatch(free.get(rnd.nextInt(free.size())), picked, size);
+            startMatch(chooseMap(picked, free), picked, size);
         }
     }
 
@@ -276,6 +356,42 @@ public class Arena implements Listener, CommandExecutor, TabCompleter {
         m.task = Bukkit.getScheduler().runTaskTimer(pl, () -> tickMatch(m), 20, 20);
     }
 
+    void practice(Player p, String diff) {
+        if (!ready()) {
+            say(p, "The arena is not ready yet.");
+            return;
+        }
+        if (locked(p)) {
+            say(p, "Log in first.");
+            return;
+        }
+        if (inMatch.containsKey(p.getUniqueId())) {
+            say(p, "You are already in a match.");
+            return;
+        }
+        if (!diff.equals("easy") && !diff.equals("hard")) diff = "normal";
+        List<ArenaWorld.MapDef> free = new ArrayList<>();
+        for (ArenaWorld.MapDef md : aw().maps) if (!md.busy) free.add(md);
+        if (free.isEmpty()) {
+            say(p, "Every map is busy right now. Try again in a moment.");
+            return;
+        }
+        leaveQueue(p, false);
+        Match m = new Match();
+        m.map = chooseMap(Collections.singletonList(p), free);
+        m.size = 1;
+        m.practice = true;
+        m.diff = diff;
+        m.map.busy = true;
+        m.a.add(p.getUniqueId());
+        inMatch.put(p.getUniqueId(), m);
+        matches.add(m);
+        p.setScoreboard(Bukkit.getScoreboardManager().getNewScoreboard());
+        say(p, ChatColor.GREEN + "Practice match vs a " + diff.toUpperCase() + " bot on " + m.map.name + ". No coins or ELO.");
+        beginRound(m);
+        m.task = Bukkit.getScheduler().runTaskTimer(pl, () -> tickMatch(m), 20, 20);
+    }
+
     List<Player> members(Match m) {
         List<Player> l = new ArrayList<>();
         for (UUID u : m.a) if (!m.left.contains(u) && Bukkit.getPlayer(u) != null) l.add(Bukkit.getPlayer(u));
@@ -286,7 +402,7 @@ public class Arena implements Listener, CommandExecutor, TabCompleter {
     void beginRound(Match m) {
         m.round++;
         m.state = "COUNTDOWN";
-        m.counter = cfg().i("countdown-seconds", 5);
+        m.counter = ci("countdown-seconds", 5);
         m.alive.clear();
         int ia = 0, ib = 0;
         for (Player p : members(m)) {
@@ -300,10 +416,12 @@ public class Arena implements Listener, CommandExecutor, TabCompleter {
             p.setFireTicks(0);
             p.setFallDistance(0);
             for (PotionEffect ef : new ArrayList<>(p.getActivePotionEffects())) p.removePotionEffect(ef.getType());
+            p.setPlayerTime(m.map.time, false);
             p.teleport(l);
             pl.guns.giveLoadout(p);
             m.alive.add(p.getUniqueId());
         }
+        if (m.practice) spawnBot(m);
     }
 
     void title(Player p, String big, String small, NamedTextColor c) {
@@ -321,7 +439,7 @@ public class Arena implements Listener, CommandExecutor, TabCompleter {
                 }
                 if (--m.counter < 0) {
                     m.state = "LIVE";
-                    m.timeLeft = cfg().i("round-seconds", 120);
+                    m.timeLeft = ci("round-seconds", 120);
                     for (Player p : members(m)) {
                         title(p, "FIGHT!", m.map.name, NamedTextColor.RED);
                         p.playSound(p.getLocation(), "entity.ender_dragon.growl", 0.6f, 1.4f);
@@ -352,12 +470,14 @@ public class Arena implements Listener, CommandExecutor, TabCompleter {
     }
 
     int aliveCount(Match m, boolean teamA) {
+        if (m.practice && !teamA) return m.botAlive ? 1 : 0;
         int n = 0;
         for (UUID u : teamA ? m.a : m.b) if (m.alive.contains(u)) n++;
         return n;
     }
 
     double hp(Match m, boolean teamA) {
+        if (m.practice && !teamA) return m.bot != null && m.botAlive ? m.bot.getHealth() : 0;
         double h = 0;
         for (UUID u : teamA ? m.a : m.b) {
             Player p = Bukkit.getPlayer(u);
@@ -374,7 +494,7 @@ public class Arena implements Listener, CommandExecutor, TabCompleter {
 
     void checkRoundEnd(Match m) {
         if (!m.state.equals("LIVE")) return;
-        boolean allA = true, allB = true;
+        boolean allA = !m.a.isEmpty(), allB = !m.b.isEmpty();
         for (UUID u : m.a) if (!m.left.contains(u)) allA = false;
         for (UUID u : m.b) if (!m.left.contains(u)) allB = false;
         if (allA || allB) {
@@ -396,16 +516,17 @@ public class Arena implements Listener, CommandExecutor, TabCompleter {
         m.counter = 4;
         if (winner == 0) m.scoreA++;
         else if (winner == 1) m.scoreB++;
-        int need = cfg().i("rounds-to-win", 3);
+        int need = ci("rounds-to-win", 3);
         for (Player p : members(m)) {
             boolean a = teamA(m, p.getUniqueId());
             if (winner < 0) title(p, "DRAW", "Nobody scored", NamedTextColor.GRAY);
             else if ((winner == 0) == a) {
                 title(p, "ROUND WON", m.scoreA + " - " + m.scoreB, NamedTextColor.GREEN);
-                pl.data.addCoins(p.getUniqueId(), cfg().i("coins-round-win", 15));
+                if (!m.practice) pl.data.addCoins(p.getUniqueId(), ci("coins-round-win", 15));
             } else title(p, "ROUND LOST", m.scoreA + " - " + m.scoreB, NamedTextColor.RED);
             p.setGameMode(GameMode.ADVENTURE);
         }
+        removeBot(m);
         if (m.scoreA >= need || m.scoreB >= need) {
             m.over = true;
             m.counter = 6;
@@ -414,6 +535,13 @@ public class Arena implements Listener, CommandExecutor, TabCompleter {
     }
 
     void finish(Match m, int winnerTeam) {
+        if (m.practice) {
+            for (Player p : members(m)) {
+                boolean win = winnerTeam == 0;
+                title(p, win ? "YOU BEAT THE BOT" : "THE BOT WON", m.scoreA + " - " + m.scoreB + "   practice", win ? NamedTextColor.GOLD : NamedTextColor.RED);
+            }
+            return;
+        }
         Data d = pl.data;
         double ea = 0, eb = 0;
         for (UUID u : m.a) ea += d.elo(u);
@@ -426,7 +554,7 @@ public class Arena implements Listener, CommandExecutor, TabCompleter {
             boolean win = winnerTeam == t;
             for (UUID u : t == 0 ? m.a : m.b) {
                 int change = t == 0 ? delta : -delta;
-                int coins = win ? cfg().i("coins-win", 60) : cfg().i("coins-loss", 20);
+                int coins = win ? ci("coins-win", 60) : ci("coins-loss", 20);
                 d.addCoins(u, coins);
                 d.setElo(u, d.elo(u) + change);
                 d.addStat(u, win ? "wins" : "losses", 1);
@@ -442,15 +570,13 @@ public class Arena implements Listener, CommandExecutor, TabCompleter {
 
     void cleanup(Match m) {
         if (m.task != null) m.task.cancel();
+        removeBot(m);
         List<UUID> all = new ArrayList<>(m.a);
         all.addAll(m.b);
         for (UUID u : all) {
             inMatch.remove(u);
             Player p = Bukkit.getPlayer(u);
-            if (p != null && p.isOnline() && !m.left.contains(u)) {
-                pl.guns.syncDurability(p);
-                toLobby(p);
-            }
+            if (p != null && p.isOnline() && !m.left.contains(u)) toLobby(p);
         }
         m.map.busy = false;
         matches.remove(m);
@@ -459,11 +585,9 @@ public class Arena implements Listener, CommandExecutor, TabCompleter {
     void forfeit(Player p) {
         Match m = inMatch.remove(p.getUniqueId());
         if (m == null) return;
-        pl.guns.syncDurability(p);
         m.left.add(p.getUniqueId());
         m.alive.remove(p.getUniqueId());
-        pl.data.addStat(p.getUniqueId(), "deaths", 0);
-        pl.data.setElo(p.getUniqueId(), pl.data.elo(p.getUniqueId()) - 8);
+        if (!m.practice) pl.data.setElo(p.getUniqueId(), pl.data.elo(p.getUniqueId()) - 8);
         checkRoundEnd(m);
         if (m.state.equals("ENDING") && m.over) return;
         if (members(m).isEmpty()) cleanup(m);
@@ -472,17 +596,19 @@ public class Arena implements Listener, CommandExecutor, TabCompleter {
     void eliminate(Match m, Player victim, UUID killer) {
         UUID v = victim.getUniqueId();
         if (!m.alive.remove(v)) return;
-        pl.data.addStat(v, "deaths", 1);
+        if (!m.practice) pl.data.addStat(v, "deaths", 1);
         Player k = killer == null ? null : Bukkit.getPlayer(killer);
         String text;
         if (k != null && !k.equals(victim) && inMatch.get(k.getUniqueId()) == m) {
             m.kills.merge(k.getUniqueId(), 1, Integer::sum);
-            pl.data.addStat(k.getUniqueId(), "kills", 1);
-            pl.data.addCoins(k.getUniqueId(), cfg().i("coins-kill", 10));
+            if (!m.practice) {
+                pl.data.addStat(k.getUniqueId(), "kills", 1);
+                pl.data.addCoins(k.getUniqueId(), ci("coins-kill", 10));
+            }
             k.playSound(k.getLocation(), "entity.experience_orb.pickup", 1f, 1.2f);
-            k.sendActionBar(Component.text("Eliminated " + victim.getName() + "  +" + cfg().i("coins-kill", 10) + " coins", NamedTextColor.GOLD));
+            k.sendActionBar(Component.text("Eliminated " + victim.getName() + (m.practice ? "" : "  +" + ci("coins-kill", 10) + " coins"), NamedTextColor.GOLD));
             text = ChatColor.GREEN + k.getName() + ChatColor.GRAY + " eliminated " + ChatColor.RED + victim.getName();
-        } else text = ChatColor.RED + victim.getName() + ChatColor.GRAY + " was eliminated";
+        } else text = ChatColor.RED + victim.getName() + ChatColor.GRAY + (m.practice ? " was eliminated by the bot" : " was eliminated");
         for (Player p : members(m)) p.sendMessage(text);
         victim.setGameMode(GameMode.SPECTATOR);
         victim.getInventory().setHeldItemSlot(0);
@@ -499,12 +625,111 @@ public class Arena implements Listener, CommandExecutor, TabCompleter {
         checkRoundEnd(m);
     }
 
+    // ------------------------------------------------------------ practice bot
+    int diffIndex(String d) {
+        return d.equals("easy") ? 0 : d.equals("hard") ? 2 : 1;
+    }
+
+    void spawnBot(Match m) {
+        removeBot(m);
+        int di = diffIndex(m.diff);
+        String[] guns = {"pistol", "ak47", "m4"};
+        String[] skins = {"default", "neon", "dragon"};
+        ChatColor[] cols = {ChatColor.GREEN, ChatColor.YELLOW, ChatColor.RED};
+        Location l = m.map.spawnB.get(1).clone();
+        Zombie z = l.getWorld().spawn(l, Zombie.class, e -> {
+            e.setCustomName(cols[di] + "" + ChatColor.BOLD + "Practice Bot " + ChatColor.GRAY + "(" + m.diff + ")");
+            e.setCustomNameVisible(true);
+            e.setPersistent(false);
+            e.setRemoveWhenFarAway(false);
+            e.setSilent(true);
+            e.setCanPickupItems(false);
+            EntityEquipment eq = e.getEquipment();
+            ItemStack helmet = new ItemStack(Material.LEATHER_HELMET);
+            ItemMeta hm = helmet.getItemMeta();
+            hm.setUnbreakable(true);
+            helmet.setItemMeta(hm);
+            eq.setHelmet(helmet);
+            eq.setItemInMainHand(pl.guns.icon(guns[di], skins[di]));
+            eq.setHelmetDropChance(0f);
+            eq.setItemInMainHandDropChance(0f);
+        });
+        try {
+            Bukkit.getMobGoals().removeAllGoals(z);
+        } catch (Throwable ignored) {
+        }
+        m.bot = z;
+        m.botAlive = true;
+        m.botNext = System.currentTimeMillis() + 2500;
+    }
+
+    void removeBot(Match m) {
+        if (m.bot != null && !m.bot.isDead()) m.bot.remove();
+        m.bot = null;
+        m.botAlive = false;
+    }
+
+    void botTick() {
+        long now = System.currentTimeMillis();
+        for (Match m : new ArrayList<>(matches)) {
+            if (!m.practice || !m.botAlive || m.bot == null || m.bot.isDead() || m.a.isEmpty()) continue;
+            Player p = Bukkit.getPlayer(m.a.get(0));
+            Mob b = m.bot;
+            if (p == null || !m.alive.contains(p.getUniqueId()) || !m.state.equals("LIVE")) {
+                b.getPathfinder().stopPathfinding();
+                continue;
+            }
+            Location bl = b.getLocation(), pl2 = p.getLocation();
+            double dx = pl2.getX() - bl.getX(), dz = pl2.getZ() - bl.getZ();
+            double dist = Math.sqrt(dx * dx + dz * dz + Math.pow(pl2.getY() - bl.getY(), 2));
+            float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+            float pitch = (float) -Math.toDegrees(Math.atan2(pl2.getY() + 1.0 - (bl.getY() + 1.6), Math.sqrt(dx * dx + dz * dz)));
+            b.setRotation(yaw, pitch);
+            boolean los = b.hasLineOfSight(p);
+            int di = diffIndex(m.diff);
+            double[] speed = {1.0, 1.15, 1.3};
+            if (now >= m.botMove) {
+                m.botMove = now + 600 + rnd.nextInt(500);
+                Location goal;
+                if (dist > 18 || !los) goal = pl2;
+                else if (dist < 8) goal = bl.clone().add(-dx / Math.max(1, dist) * 6, 0, -dz / Math.max(1, dist) * 6);
+                else {
+                    if (rnd.nextInt(3) == 0) m.botSide = -m.botSide;
+                    goal = bl.clone().add(-dz / Math.max(1, dist) * 4 * m.botSide, 0, dx / Math.max(1, dist) * 4 * m.botSide);
+                }
+                b.getPathfinder().moveTo(goal, speed[di]);
+            }
+            double[] dmg = {2.5, 3.5, 5.0}, spread = {6.0, 4.0, 2.2};
+            long[] delay = {1300, 900, 600};
+            if (los && dist <= 45 && now >= m.botNext) {
+                m.botNext = now + delay[di] + rnd.nextInt(250);
+                Location origin = b.getEyeLocation();
+                Vector dir = p.getLocation().add(0, 1.1, 0).toVector().subtract(origin.toVector()).normalize();
+                pl.guns.hitscan(b, null, origin, pl.guns.spread(dir, spread[di]), dmg[di], 60, 1.4, true);
+                origin.getWorld().playSound(origin, "entity.firework_rocket.blast", 0.8f, 1.1f);
+            }
+        }
+    }
+
+    @EventHandler
+    public void onBotDeath(EntityDeathEvent e) {
+        for (Match m : new ArrayList<>(matches)) {
+            if (!m.practice || m.bot == null || !m.bot.getUniqueId().equals(e.getEntity().getUniqueId())) continue;
+            e.getDrops().clear();
+            e.setDroppedExp(0);
+            m.botAlive = false;
+            Player p = m.a.isEmpty() ? null : Bukkit.getPlayer(m.a.get(0));
+            if (p != null) p.sendActionBar(Component.text("Bot eliminated!", NamedTextColor.GOLD));
+            checkRoundEnd(m);
+        }
+    }
+
     // ------------------------------------------------------------ scoreboard
     void board(Player p, Match m) {
         Scoreboard sb = m.boards.computeIfAbsent(p.getUniqueId(), k -> Bukkit.getScoreboardManager().getNewScoreboard());
         Objective o = sb.getObjective("rivals");
         if (o == null) {
-            o = sb.registerNewObjective("rivals", Criteria.DUMMY, Component.text("RIVALS", NamedTextColor.GOLD));
+            o = sb.registerNewObjective("rivals", Criteria.DUMMY, Component.text(m.practice ? "PRACTICE" : "RIVALS", NamedTextColor.GOLD));
             o.setDisplaySlot(DisplaySlot.SIDEBAR);
         }
         for (String e : new ArrayList<>(sb.getEntries())) sb.resetScores(e);
@@ -513,8 +738,8 @@ public class Arena implements Listener, CommandExecutor, TabCompleter {
         int t = Math.max(0, m.timeLeft);
         String[] lines = {
                 ChatColor.GRAY + "Map: " + ChatColor.WHITE + m.map.name,
-                ChatColor.GRAY + "Round " + ChatColor.WHITE + m.round + ChatColor.GRAY + " (first to " + cfg().i("rounds-to-win", 3) + ")",
-                ChatColor.GREEN + "You " + ChatColor.WHITE + mine + ChatColor.GRAY + " - " + ChatColor.WHITE + theirs + ChatColor.RED + " Them",
+                ChatColor.GRAY + "Round " + ChatColor.WHITE + m.round + ChatColor.GRAY + " (first to " + ci("rounds-to-win", 3) + ")",
+                ChatColor.GREEN + "You " + ChatColor.WHITE + mine + ChatColor.GRAY + " - " + ChatColor.WHITE + theirs + ChatColor.RED + (m.practice ? " Bot" : " Them"),
                 ChatColor.GRAY + "Alive: " + ChatColor.GREEN + aliveCount(m, a) + ChatColor.GRAY + " vs " + ChatColor.RED + aliveCount(m, !a),
                 ChatColor.GRAY + "Time: " + ChatColor.WHITE + (t / 60) + ":" + String.format("%02d", t % 60),
                 ChatColor.GRAY + "Kills: " + ChatColor.WHITE + m.kills.getOrDefault(p.getUniqueId(), 0) + ChatColor.RESET,
@@ -536,7 +761,7 @@ public class Arena implements Listener, CommandExecutor, TabCompleter {
             e.setCancelled(true);
             return;
         }
-        UUID attacker = null;
+        UUID attacker;
         if (e instanceof EntityDamageByEntityEvent ee && ee.getDamager() instanceof Player ap) {
             if (sameTeam(p, ap)) {
                 e.setCancelled(true);
@@ -588,6 +813,11 @@ public class Arena implements Listener, CommandExecutor, TabCompleter {
     }
 
     @EventHandler
+    public void onWorldChange(PlayerChangedWorldEvent e) {
+        if (ready() && !aw().isArenaWorld(e.getPlayer().getWorld())) e.getPlayer().resetPlayerTime();
+    }
+
+    @EventHandler
     public void onMove(PlayerMoveEvent e) {
         Player p = e.getPlayer();
         if (e.getTo() == null || !inArena(p)) return;
@@ -603,17 +833,19 @@ public class Arena implements Listener, CommandExecutor, TabCompleter {
             return;
         }
         Location t = e.getTo();
-        if (t.getY() < ArenaWorld.LOBBY_Y - 15 && ready()) {
+        if (t.getY() < ArenaWorld.LOBBY_Y - 15) {
             p.teleport(aw().lobby);
             return;
         }
         if (e.getFrom().getBlockX() == t.getBlockX() && e.getFrom().getBlockZ() == t.getBlockZ()) return;
-        if (t.getBlockZ() >= -18 && t.getBlockZ() <= -14 && t.getY() < ArenaWorld.LOBBY_Y + 3) {
-            int size = Math.abs(t.getBlockX() + 14) <= 2 ? 1 : Math.abs(t.getBlockX()) <= 2 ? 2 : Math.abs(t.getBlockX() - 14) <= 2 ? 3 : 0;
-            long now = System.currentTimeMillis();
-            if (size > 0 && !queued.containsKey(p.getUniqueId()) && padCd.getOrDefault(p.getUniqueId(), 0L) < now) {
+        if (t.getZ() > -30 || t.getY() > ArenaWorld.LOBBY_Y + 3) return;
+        long now = System.currentTimeMillis();
+        for (int[] pad : ArenaWorld.PADS) {
+            if (Math.abs(t.getX() - (pad[0] + 0.5)) <= 2.5 && Math.abs(t.getZ() - (pad[1] + 0.5)) <= 2.5
+                    && !queued.containsKey(p.getUniqueId()) && padCd.getOrDefault(p.getUniqueId(), 0L) < now) {
                 padCd.put(p.getUniqueId(), now + 4000);
-                joinQueue(p, size);
+                joinQueue(p, pad[2]);
+                return;
             }
         }
     }
@@ -686,10 +918,11 @@ public class Arena implements Listener, CommandExecutor, TabCompleter {
         e.setCancelled(true);
         if (e.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) return;
         Player p = e.getPlayer();
-        if (pl.auth != null && pl.auth.isLocked(p)) return;
+        if (locked(p)) return;
         switch (a) {
             case "queue": queueMenu(p); break;
             case "shop": pl.armory.main(p); break;
+            case "map": mapMenu(p); break;
             default: stats(p, p); break;
         }
     }
@@ -704,6 +937,8 @@ public class Arena implements Listener, CommandExecutor, TabCompleter {
         to.sendMessage(ChatColor.GRAY + "Wins: " + ChatColor.GREEN + d.stat(u, "wins") + ChatColor.GRAY + "  Losses: " + ChatColor.RED + d.stat(u, "losses"));
         to.sendMessage(ChatColor.GRAY + "Kills: " + ChatColor.WHITE + k + ChatColor.GRAY + "  Deaths: " + ChatColor.WHITE + de
                 + ChatColor.GRAY + "  K/D: " + ChatColor.WHITE + String.format("%.2f", de == 0 ? (double) k : (double) k / de));
+        int fm = d.favMap(u);
+        to.sendMessage(ChatColor.GRAY + "Favourite map: " + ChatColor.WHITE + (fm < 0 ? "none" : ArenaWorld.NAMES[fm]));
     }
 
     @Override
@@ -731,12 +966,19 @@ public class Arena implements Listener, CommandExecutor, TabCompleter {
                 }
                 String m = a[0].toLowerCase();
                 if (m.equals("leave")) leaveQueue(p, true);
-                else if (m.matches("[1-3]v[1-3]")) joinQueue(p, m.charAt(0) - '0');
+                else if (m.matches("[1-4]v[1-4]") && m.charAt(0) == m.charAt(2)) joinQueue(p, m.charAt(0) - '0');
                 else return false;
                 return true;
             }
             case "leavequeue":
                 leaveQueue(p, true);
+                return true;
+            case "maps":
+                mapMenu(p);
+                return true;
+            case "practice":
+                if (a.length == 0) queueMenu(p);
+                else practice(p, a[0].toLowerCase());
                 return true;
             case "lobby":
                 if (inMatch.containsKey(p.getUniqueId())) forfeit(p);
@@ -810,7 +1052,8 @@ public class Arena implements Listener, CommandExecutor, TabCompleter {
     public List<String> onTabComplete(CommandSender s, Command c, String l, String[] a) {
         List<String> o = new ArrayList<>();
         String n = c.getName().toLowerCase();
-        if (n.equals("queue") && a.length == 1) o.addAll(Tab.of("1v1", "2v2", "3v3", "leave"));
+        if (n.equals("queue") && a.length == 1) o.addAll(Tab.of("1v1", "2v2", "3v3", "4v4", "leave"));
+        else if (n.equals("practice") && a.length == 1) o.addAll(Tab.of("easy", "normal", "hard"));
         else if (n.equals("stats") && a.length == 1) o.addAll(Tab.players());
         else if (n.equals("arena")) {
             if (a.length == 1) o.addAll(Tab.of("build", "list", "tp", "lobby", "end"));

@@ -90,17 +90,6 @@ public class Data {
         dirty = true;
     }
 
-    public int dur(UUID u, String gun) {
-        Guns.Gun g = Guns.GUNS.get(gun);
-        return cfg.getInt(p(u) + "dur." + gun, g == null ? 1 : g.maxDur);
-    }
-
-    public void setDur(UUID u, String gun, int v) {
-        Guns.Gun g = Guns.GUNS.get(gun);
-        cfg.set(p(u) + "dur." + gun, Math.max(0, g == null ? v : Math.min(v, g.maxDur)));
-        dirty = true;
-    }
-
     public String primary(UUID u) {
         String s = cfg.getString(p(u) + "primary", "mp5");
         return ownsGun(u, s) ? s : "mp5";
@@ -114,6 +103,49 @@ public class Data {
     public void setLoadout(UUID u, String slot, String gun) {
         cfg.set(p(u) + slot, gun);
         dirty = true;
+    }
+
+    // ---- accessories (parrots and particle trails bought in the Accessory room)
+    public boolean ownsAcc(UUID u, String id) {
+        return cfg.getStringList(p(u) + "acc").contains(id);
+    }
+
+    public void giveAcc(UUID u, String id) {
+        List<String> l = cfg.getStringList(p(u) + "acc");
+        if (!l.contains(id)) l.add(id);
+        cfg.set(p(u) + "acc", l);
+        dirty = true;
+    }
+
+    // ---- favourite arena map (0-7, -1 = none)
+    public int favMap(UUID u) {
+        return cfg.getInt(p(u) + "favmap", -1);
+    }
+
+    public void setFavMap(UUID u, int idx) {
+        cfg.set(p(u) + "favmap", idx);
+        dirty = true;
+    }
+
+    // ---- /pay
+    public UUID findByName(String name) {
+        org.bukkit.entity.Player on = Bukkit.getPlayerExact(name);
+        if (on != null) return on.getUniqueId();
+        org.bukkit.configuration.ConfigurationSection s = cfg.getConfigurationSection("players");
+        if (s != null)
+            for (String k : s.getKeys(false))
+                if (name.equalsIgnoreCase(cfg.getString("players." + k + ".name", ""))) return UUID.fromString(k);
+        return null;
+    }
+
+    /** Moves coins between two players. Returns null on success or an error message. */
+    public String pay(UUID from, UUID to, int amount) {
+        if (from.equals(to)) return "You can't pay yourself.";
+        if (amount <= 0) return "The amount must be at least 1.";
+        if (coins(from) < amount) return "You only have " + coins(from) + " coins.";
+        addCoins(from, -amount);
+        addCoins(to, amount);
+        return null;
     }
 
     // ---- stats and ELO
